@@ -1,0 +1,77 @@
+"""Date range resolution shared by every analytics endpoint.
+
+A period is inclusive on both ends. The comparison period is the window of equal
+length that ends the day before the current period starts.
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Literal
+
+Preset = Literal["today", "7d", "30d", "this_month", "last_month", "custom"]
+Granularity = Literal["day", "week", "month"]
+
+
+@dataclass(frozen=True)
+class Period:
+    start: date
+    end: date
+
+    @property
+    def days(self) -> int:
+        return (self.end - self.start).days + 1
+
+    def previous(self) -> "Period":
+        prev_end = self.start - timedelta(days=1)
+        return Period(prev_end - timedelta(days=self.days - 1), prev_end)
+
+
+class PeriodError(ValueError):
+    pass
+
+
+MAX_RANGE_DAYS = 731
+
+
+def resolve_period(preset: str, start: date | None, end: date | None, today: date | None = None) -> Period:
+    today = today or date.today()
+    if preset == "today":
+        return Period(today, today)
+    if preset == "7d":
+        return Period(today - timedelta(days=6), today)
+    if preset == "30d":
+        return Period(today - timedelta(days=29), today)
+    if preset == "this_month":
+        return Period(today.replace(day=1), today)
+    if preset == "last_month":
+        last_day = today.replace(day=1) - timedelta(days=1)
+        return Period(last_day.replace(day=1), last_day)
+    if preset == "custom":
+        if not start or not end:
+            raise PeriodError("Custom range requires both start and end dates.")
+        if start > end:
+            raise PeriodError("Start date must be on or before end date.")
+        if (end - start).days + 1 > MAX_RANGE_DAYS:
+            raise PeriodError(f"Custom range cannot exceed {MAX_RANGE_DAYS} days.")
+        return Period(start, end)
+    raise PeriodError(f"Unknown period preset: {preset}")
+
+
+def bucket_start(d: date, granularity: Granularity) -> date:
+    if granularity == "day":
+        return d
+    if granularity == "week":
+        return d - timedelta(days=d.weekday())  # ISO week, Monday start
+    return d.replace(day=1)
+
+
+def iter_buckets(period: Period, granularity: Granularity) -> list[date]:
+    """All bucket start dates overlapping the period, so charts have no gaps."""
+    seen: list[date] = []
+    d = period.start
+    while d <= period.end:
+        b = bucket_start(d, granularity)
+        if not seen or seen[-1] != b:
+            seen.append(b)
+        d += timedelta(days=1)
+    return seen

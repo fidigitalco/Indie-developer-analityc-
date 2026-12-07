@@ -1,0 +1,185 @@
+// Mirrors backend/app/schemas.py. Money is integer minor units plus a currency code.
+
+export type Preset = 'today' | '7d' | '30d' | 'this_month' | 'last_month' | 'custom'
+export type Granularity = 'day' | 'week' | 'month'
+export type Platform = 'ios' | 'android' | 'web' | 'macos' | 'windows'
+export type ConnectionStatus = 'demo' | 'connected' | 'not_connected' | 'error'
+export type Theme = 'dark' | 'light' | 'system'
+
+export interface NotificationPrefs {
+  weekly_digest: boolean
+  revenue_anomalies: boolean
+  integration_errors: boolean
+  product_updates: boolean
+}
+
+export interface User {
+  id: number
+  name: string
+  email: string
+  theme: Theme
+  notification_prefs: NotificationPrefs
+}
+
+export interface Workspace {
+  id: number
+  name: string
+  timezone: string
+  currency: string
+  week_starts_on: 'monday' | 'sunday'
+}
+
+export interface Currency {
+  code: string
+  name: string
+  symbol: string
+  minor_unit: number
+  supported: boolean
+}
+
+export interface SettingsPayload {
+  user: User
+  workspace: Workspace
+  currencies: Currency[]
+}
+
+export interface Application {
+  id: number
+  name: string
+  icon: string
+  color: string
+  platforms: Platform[]
+  category: string
+  bundle_id: string | null
+  is_demo: boolean
+  connection_status: ConnectionStatus
+  revenue_30d_minor: number
+  active_subscriptions: number
+  currency: string
+  created_at: string
+}
+
+export interface ApplicationInput {
+  name: string
+  icon: string
+  color: string
+  platforms: Platform[]
+  category: string
+  bundle_id: string | null
+}
+
+export interface SyncRun {
+  id: number
+  started_at: string
+  finished_at: string | null
+  status: string
+  records_received: number
+  records_inserted: number
+  duplicates_skipped: number
+  is_demo: boolean
+}
+
+export interface CredentialField {
+  key: string
+  label: string
+  secret: boolean
+  help: string
+}
+
+export interface Integration {
+  provider: string
+  display_name: string
+  description: string
+  capabilities: string[]
+  docs_url: string
+  status: ConnectionStatus
+  live_supported: boolean
+  credential_fields: CredentialField[]
+  last_synced_at: string | null
+  last_error: string | null
+  last_sync: SyncRun | null
+}
+
+export interface PeriodInfo {
+  preset: Preset
+  start: string
+  end: string
+  previous_start: string
+  previous_end: string
+  granularity: Granularity
+}
+
+export type KpiUnit = 'money' | 'count' | 'percent'
+
+export interface Kpi {
+  key: string
+  label: string
+  unit: KpiUnit
+  value: number | null
+  previous: number | null
+  change_pct: number | null
+  spark: number[]
+}
+
+export interface SeriesPoint {
+  bucket: string
+  values: Record<string, number>
+}
+
+export interface BreakdownItem {
+  key: string
+  label: string
+  value: number
+  previous: number | null
+  share: number | null
+  extra: Record<string, number | string | null>
+}
+
+export interface DataStatus {
+  has_data: boolean
+  is_demo: boolean
+  active_providers: string[]
+  data_start: string | null
+  data_end: string | null
+}
+
+export interface AnalyticsResponse {
+  period: PeriodInfo
+  currency: string
+  status: DataStatus
+  kpis: Kpi[]
+  series: SeriesPoint[]
+  breakdowns: Record<string, BreakdownItem[]>
+  assumptions: string[]
+}
+
+export type InsightSeverity = 'positive' | 'negative' | 'warning' | 'neutral'
+
+export interface Insight {
+  id: string
+  severity: InsightSeverity
+  category: 'revenue' | 'subscriptions' | 'advertising' | 'applications'
+  title: string
+  body: string
+  metric_label: string | null
+  metric_value: string | null
+  link: string | null
+}
+
+export interface InsightsResponse {
+  period: PeriodInfo
+  generator: string
+  generator_description: string
+  is_demo: boolean
+  insights: Insight[]
+}
+
+export interface AppNotification {
+  id: number
+  kind: string
+  title: string
+  body: string
+  link: string | null
+  created_at: string
+  read_at: string | null
+}

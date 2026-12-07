@@ -1,0 +1,198 @@
+"""Database schema.
+
+Monetary amounts are stored as integers in the currency's *minor unit* (cents for USD)
+to avoid floating point rounding. Every metric row carries ``is_demo`` so demo data can
+never be confused with data synced from a real account.
+"""
+
+from datetime import date, datetime
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(255), unique=True)
+    theme: Mapped[str] = mapped_column(String(16), default="dark")  # dark | light | system
+    notification_prefs: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    week_starts_on: Mapped[str] = mapped_column(String(10), default="monday")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Application(Base):
+    __tablename__ = "applications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    icon: Mapped[str] = mapped_column(String(32), default="box")
+    color: Mapped[str] = mapped_column(String(9), default="#10b981")
+    platforms: Mapped[list] = mapped_column(JSON, default=list)  # ["ios", "android", "web"]
+    category: Mapped[str] = mapped_column(String(40), default="Utilities")
+    bundle_id: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Parameters the demo generator uses for this app; null for user-created apps.
+    demo_profile: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Integration(Base):
+    __tablename__ = "integrations"
+    __table_args__ = (UniqueConstraint("workspace_id", "provider"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(40))
+    # not_connected | demo | connected | error
+    status: Mapped[str] = mapped_column(String(20), default="not_connected")
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    sync_runs: Mapped[list["SyncRun"]] = relationship(
+        back_populates="integration", cascade="all, delete-orphan", order_by="SyncRun.id.desc()"
+    )
+
+
+class SyncRun(Base):
+    __tablename__ = "sync_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    integration_id: Mapped[int] = mapped_column(ForeignKey("integrations.id", ondelete="CASCADE"), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="succeeded")
+    records_received: Mapped[int] = mapped_column(Integer, default=0)
+    records_inserted: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    integration: Mapped[Integration] = relationship(back_populates="sync_runs")
+
+
+class RevenueRecord(Base):
+    """A store-level revenue transaction (or a daily settlement batch for demo data).
+
+    ``transaction_ref`` is the *canonical* identifier of the underlying store
+    transaction. It is unique per workspace, so the same purchase reported by two
+    integrations (e.g. App Store Connect and RevenueCat) can only be stored once.
+    """
+
+    __tablename__ = "revenue_records"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "transaction_ref", name="uq_revenue_txn"),
+        Index("ix_revenue_ws_day", "workspace_id", "occurred_on"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(40))  # integration that reported the record
+    store: Mapped[str] = mapped_column(String(20))  # app_store | google_play | stripe
+    kind: Mapped[str] = mapped_column(String(20))  # subscription | purchase | refund
+    transaction_ref: Mapped[str] = mapped_column(String(160))
+    occurred_on: Mapped[date] = mapped_column(Date)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)  # always positive; refunds are deductions
+    fee_minor: Mapped[int] = mapped_column(BigInteger, default=0)  # negative on refunds (fee returned)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class SubscriptionSnapshot(Base):
+    __tablename__ = "subscription_snapshots"
+    __table_args__ = (
+        UniqueConstraint("application_id", "provider", "day"),
+        Index("ix_subs_ws_day", "workspace_id", "day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(40))
+    day: Mapped[date] = mapped_column(Date)
+    active: Mapped[int] = mapped_column(Integer)  # active subscriptions at end of day
+    new: Mapped[int] = mapped_column(Integer)
+    cancellations: Mapped[int] = mapped_column(Integer)
+    mrr_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AdMetric(Base):
+    __tablename__ = "ad_metrics"
+    __table_args__ = (
+        UniqueConstraint("application_id", "provider", "day"),
+        Index("ix_ads_ws_day", "workspace_id", "day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(40), default="admob")
+    day: Mapped[date] = mapped_column(Date)
+    impressions: Mapped[int] = mapped_column(BigInteger)
+    clicks: Mapped[int] = mapped_column(BigInteger)
+    earnings_minor: Mapped[int] = mapped_column(BigInteger)  # already net of the ad network's share
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class DailyAnalytics(Base):
+    __tablename__ = "daily_analytics"
+    __table_args__ = (
+        UniqueConstraint("application_id", "provider", "day"),
+        Index("ix_daily_ws_day", "workspace_id", "day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(40))
+    day: Mapped[date] = mapped_column(Date)
+    downloads: Mapped[int] = mapped_column(Integer, default=0)
+    active_users: Mapped[int] = mapped_column(Integer, default=0)
+    sessions: Mapped[int] = mapped_column(Integer, default=0)
+    new_customers: Mapped[int] = mapped_column(Integer, default=0)  # first-time paying users
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # sync | insight | system
+    title: Mapped[str] = mapped_column(String(160))
+    body: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

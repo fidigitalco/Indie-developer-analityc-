@@ -1,0 +1,233 @@
+"""Pydantic models for the REST API. Money is always integer minor units + currency code."""
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+Platform = Literal["ios", "android", "web", "macos", "windows"]
+ConnectionStatus = Literal["demo", "connected", "not_connected", "error"]
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ----------------------------------------------------------------- settings
+class NotificationPrefs(BaseModel):
+    weekly_digest: bool = True
+    revenue_anomalies: bool = True
+    integration_errors: bool = True
+    product_updates: bool = False
+
+
+class UserOut(ORM):
+    id: int
+    name: str
+    email: str
+    theme: Literal["dark", "light", "system"]
+    notification_prefs: NotificationPrefs
+
+
+class UserUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=120)
+    email: EmailStr | None = None
+    theme: Literal["dark", "light", "system"] | None = None
+    notification_prefs: NotificationPrefs | None = None
+
+
+class WorkspaceOut(ORM):
+    id: int
+    name: str
+    timezone: str
+    currency: str
+    week_starts_on: Literal["monday", "sunday"]
+
+
+class WorkspaceUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=120)
+    timezone: str | None = Field(None, min_length=1, max_length=64)
+    currency: str | None = Field(None, min_length=3, max_length=3)
+    week_starts_on: Literal["monday", "sunday"] | None = None
+
+
+class CurrencyOut(BaseModel):
+    code: str
+    name: str
+    symbol: str
+    minor_unit: int
+    supported: bool
+
+
+class SettingsOut(BaseModel):
+    user: UserOut
+    workspace: WorkspaceOut
+    currencies: list[CurrencyOut]
+
+
+# ------------------------------------------------------------- applications
+class ApplicationBase(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    icon: str = Field("box", max_length=32)
+    color: str = Field("#10b981", pattern=r"^#[0-9a-fA-F]{6}$")
+    platforms: list[Platform] = Field(min_length=1)
+    category: str = Field(min_length=1, max_length=40)
+    bundle_id: str | None = Field(None, max_length=160)
+
+    @field_validator("name", "category")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be blank")
+        return v
+
+    @field_validator("platforms")
+    @classmethod
+    def _unique(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
+class ApplicationCreate(ApplicationBase):
+    pass
+
+
+class ApplicationUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=80)
+    icon: str | None = Field(None, max_length=32)
+    color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    platforms: list[Platform] | None = Field(None, min_length=1)
+    category: str | None = Field(None, min_length=1, max_length=40)
+    bundle_id: str | None = Field(None, max_length=160)
+
+
+class ApplicationOut(BaseModel):
+    id: int
+    name: str
+    icon: str
+    color: str
+    platforms: list[str]
+    category: str
+    bundle_id: str | None
+    is_demo: bool
+    connection_status: ConnectionStatus
+    revenue_30d_minor: int
+    active_subscriptions: int
+    currency: str
+    created_at: datetime
+
+
+# ------------------------------------------------------------- integrations
+class CredentialFieldOut(BaseModel):
+    key: str
+    label: str
+    secret: bool
+    help: str
+
+
+class SyncRunOut(ORM):
+    id: int
+    started_at: datetime
+    finished_at: datetime | None
+    status: str
+    records_received: int
+    records_inserted: int
+    duplicates_skipped: int
+    is_demo: bool
+
+
+class IntegrationOut(BaseModel):
+    provider: str
+    display_name: str
+    description: str
+    capabilities: list[str]
+    docs_url: str
+    status: ConnectionStatus
+    live_supported: bool
+    credential_fields: list[CredentialFieldOut]
+    last_synced_at: datetime | None
+    last_error: str | None
+    last_sync: SyncRunOut | None
+
+
+# ---------------------------------------------------------------- analytics
+class PeriodOut(BaseModel):
+    preset: str
+    start: date
+    end: date
+    previous_start: date
+    previous_end: date
+    granularity: Literal["day", "week", "month"]
+
+
+class Kpi(BaseModel):
+    key: str
+    label: str
+    unit: Literal["money", "count", "percent"]
+    value: float | None
+    previous: float | None
+    change_pct: float | None = Field(description="Relative change; for percent units, change in points.")
+    spark: list[float] = []
+
+
+class SeriesPoint(BaseModel):
+    bucket: date
+    values: dict[str, float]
+
+
+class BreakdownItem(BaseModel):
+    key: str
+    label: str
+    value: float
+    previous: float | None = None
+    share: float | None = None
+    extra: dict[str, float | str | None] = {}
+
+
+class DataStatus(BaseModel):
+    has_data: bool
+    is_demo: bool
+    active_providers: list[str]
+    data_start: date | None
+    data_end: date | None
+
+
+class AnalyticsResponse(BaseModel):
+    period: PeriodOut
+    currency: str
+    status: DataStatus
+    kpis: list[Kpi]
+    series: list[SeriesPoint]
+    breakdowns: dict[str, list[BreakdownItem]]
+    assumptions: list[str] = []
+
+
+# ------------------------------------------------------------------ insights
+class InsightOut(BaseModel):
+    id: str
+    severity: Literal["positive", "negative", "warning", "neutral"]
+    category: Literal["revenue", "subscriptions", "advertising", "applications"]
+    title: str
+    body: str
+    metric_label: str | None = None
+    metric_value: str | None = None
+    link: str | None = None
+
+
+class InsightsResponse(BaseModel):
+    period: PeriodOut
+    generator: str
+    generator_description: str
+    is_demo: bool
+    insights: list[InsightOut]
+
+
+# ------------------------------------------------------------- notifications
+class NotificationOut(ORM):
+    id: int
+    kind: str
+    title: str
+    body: str
+    link: str | None
+    created_at: datetime
+    read_at: datetime | None
