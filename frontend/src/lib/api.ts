@@ -38,6 +38,8 @@ function messageFrom(body: unknown, fallback: string): string {
   return fallback
 }
 
+export const UNREACHABLE = 'Cannot reach the DevPulse API. Start the backend (uvicorn) and try again.'
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
@@ -46,10 +48,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     })
   } catch {
-    throw new ApiError(0, 'Cannot reach the DevPulse API. Is the backend running?')
+    throw new ApiError(0, UNREACHABLE)
   }
   if (res.status === 204) return undefined as T
   const body = await res.json().catch(() => null)
+  // The Vite dev proxy answers 500/502/503/504 with no JSON body when FastAPI isn't running.
+  if (!res.ok && body === null && res.status >= 500) throw new ApiError(0, UNREACHABLE)
   if (!res.ok) throw new ApiError(res.status, messageFrom(body, `Request failed (${res.status})`))
   return body as T
 }

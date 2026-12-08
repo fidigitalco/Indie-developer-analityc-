@@ -1,7 +1,9 @@
-import { Menu, X } from 'lucide-react'
+import { Menu, ServerCrash, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { IconButton } from '@/components/ui/Button'
+import { Button, IconButton } from '@/components/ui/Button'
+import { useWorkspace } from '@/context/WorkspaceContext'
+import { ApiError } from '@/lib/api'
 import { Logo, SidebarContent } from './Sidebar'
 import { Notifications } from './Notifications'
 
@@ -46,9 +48,37 @@ export function AppShell() {
           <Notifications />
         </header>
         <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-12 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+          <ApiOfflineBanner />
           <Outlet />
         </main>
       </div>
+    </div>
+  )
+}
+
+/** Shown on every page when the backend can't be reached, with the command to start it. */
+function ApiOfflineBanner() {
+  const { settingsError, reloadSettings, invalidate } = useWorkspace()
+  if (!(settingsError instanceof ApiError) || settingsError.status !== 0) return null
+  return (
+    <div role="alert" className="mb-5 flex flex-wrap items-start gap-3 rounded-lg border border-neg/30 bg-neg/5 p-4 text-xs leading-relaxed text-muted">
+      <ServerCrash className="mt-px h-4 w-4 shrink-0 text-neg" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium text-fg">The DevPulse backend is not running</p>
+        <p className="mt-1">Pages need the API to load data. Start it in a separate terminal, then retry:</p>
+        <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-2xs text-fg">
+          cd backend{'\n'}source .venv/bin/activate   # Windows: .venv\Scripts\activate{'\n'}uvicorn app.main:app --reload --port 8000
+        </pre>
+      </div>
+      <Button
+        size="sm"
+        onClick={async () => {
+          await reloadSettings()
+          invalidate()
+        }}
+      >
+        Retry
+      </Button>
     </div>
   )
 }
