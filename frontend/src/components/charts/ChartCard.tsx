@@ -4,14 +4,16 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { Segmented } from '@/components/ui/Segmented'
 import { EmptyState, Skeleton } from '@/components/ui/States'
 import { useFilters } from '@/context/FiltersContext'
+import { useT } from '@/i18n/I18nProvider'
+import type { MessageKey } from '@/i18n/locales/en'
 import { formatBucket } from '@/lib/format'
 import type { Granularity, SeriesPoint } from '@/lib/types'
 import { Legend, TrendChart, type ChartKind, type SeriesDef } from './TrendChart'
 
-const GRANULARITY: { value: Granularity; label: string }[] = [
-  { value: 'day', label: 'Daily' },
-  { value: 'week', label: 'Weekly' },
-  { value: 'month', label: 'Monthly' },
+const GRANULARITY: { value: Granularity; label: MessageKey }[] = [
+  { value: 'day', label: 'chart.daily' },
+  { value: 'week', label: 'chart.weekly' },
+  { value: 'month', label: 'chart.monthly' },
 ]
 
 interface Props {
@@ -41,7 +43,7 @@ export function ChartCard({
   formatAxis,
   loading,
   empty,
-  emptyMessage = 'No data for the selected period.',
+  emptyMessage,
   height = 260,
   showGranularity = true,
   className,
@@ -49,6 +51,7 @@ export function ChartCard({
 }: Props) {
   const { granularity, setGranularity } = useFilters()
   const [view, setView] = useState<'chart' | 'table'>('chart')
+  const { t } = useT()
 
   return (
     <Card className={className}>
@@ -58,12 +61,12 @@ export function ChartCard({
         actions={
           <>
             {actions}
-            {showGranularity && <Segmented label="Chart interval" options={GRANULARITY} value={granularity} onChange={setGranularity} />}
+            {showGranularity && <Segmented label={t('chart.interval')} options={GRANULARITY.map((g) => ({ value: g.value, label: t(g.label) }))} value={granularity} onChange={setGranularity} />}
             <Segmented
-              label="Display as"
+              label={t('chart.displayAs')}
               options={[
-                { value: 'chart', label: 'Chart' },
-                { value: 'table', label: 'Table' },
+                { value: 'chart', label: t('chart.chart') },
+                { value: 'table', label: t('chart.table') },
               ]}
               value={view}
               onChange={setView}
@@ -77,7 +80,7 @@ export function ChartCard({
             <Skeleton className="h-full w-full" />
           </div>
         ) : empty || !data?.length ? (
-          <EmptyState icon={<BarChart3 className="h-4 w-4" />} title="Nothing to chart" description={emptyMessage} className="py-12" />
+          <EmptyState icon={<BarChart3 className="h-4 w-4" />} title={t('chart.nothing')} description={emptyMessage ?? t('chart.noDataPeriod')} className="py-12" />
         ) : view === 'chart' ? (
           <>
             {series.length > 1 && (
@@ -93,7 +96,7 @@ export function ChartCard({
               format={format}
               formatAxis={formatAxis}
               height={height}
-              ariaLabel={`${title} chart. Switch to table view for exact values.`}
+              ariaLabel={t('chart.aria', { title })}
             />
           </>
         ) : (
@@ -117,19 +120,20 @@ function SeriesTable({
   format: (v: number) => string
   height: number
 }) {
+  const { t } = useT()
   return (
     <div className="scrollbar-thin overflow-auto rounded-md border border-border" style={{ maxHeight: height + 28 }}>
       <table className="w-full text-xs">
-        <caption className="sr-only">Data table</caption>
+        <caption className="sr-only">{t('chart.dataTable')}</caption>
         <thead className="sticky top-0 bg-surface-2 text-subtle">
           <tr>
-            <th scope="col" className="px-3 py-2 text-left font-medium">
+            <th scope="col" className="px-3 py-2 text-start font-medium">
               <span className="inline-flex items-center gap-1.5">
-                <Table2 className="h-3 w-3" aria-hidden /> Period
+                <Table2 className="h-3 w-3" aria-hidden /> {t('chart.period')}
               </span>
             </th>
             {series.map((s) => (
-              <th key={s.key} scope="col" className="px-3 py-2 text-right font-medium">
+              <th key={s.key} scope="col" className="px-3 py-2 text-end font-medium">
                 {s.label}
               </th>
             ))}
@@ -138,11 +142,11 @@ function SeriesTable({
         <tbody className="divide-y divide-border">
           {[...data].reverse().map((p) => (
             <tr key={p.bucket} className="hover:bg-surface-2/60">
-              <th scope="row" className="px-3 py-1.5 text-left font-normal text-muted">
+              <th scope="row" className="px-3 py-1.5 text-start font-normal text-muted">
                 {formatBucket(p.bucket, granularity, true)}
               </th>
               {series.map((s) => (
-                <td key={s.key} className="tabular px-3 py-1.5 text-right text-fg">
+                <td key={s.key} className="tabular px-3 py-1.5 text-end text-fg">
                   {format(p.values[s.key] ?? 0)}
                 </td>
               ))}

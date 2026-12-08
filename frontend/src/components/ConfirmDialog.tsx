@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { useT } from '@/i18n/I18nProvider'
 
 export function ConfirmDialog({
   open,
@@ -20,6 +21,7 @@ export function ConfirmDialog({
   danger?: boolean
 }) {
   const [busy, setBusy] = useState(false)
+  const { t } = useT()
   const [error, setError] = useState<string | null>(null)
   const close = () => {
     setError(null)
@@ -34,7 +36,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button onClick={close} data-autofocus>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}

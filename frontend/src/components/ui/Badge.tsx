@@ -1,5 +1,7 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
+import { useT } from '@/i18n/I18nProvider'
+import type { MessageKey } from '@/i18n/locales/en'
 import type { ConnectionStatus } from '@/lib/types'
 
 type Tone = 'neutral' | 'accent' | 'pos' | 'neg' | 'warn' | 'info'
@@ -28,18 +30,19 @@ export function Badge({ tone = 'neutral', children, className, dot }: { tone?: T
   )
 }
 
-const STATUS: Record<ConnectionStatus, { tone: Tone; label: string }> = {
-  demo: { tone: 'warn', label: 'Demo data' },
-  connected: { tone: 'pos', label: 'Connected' },
-  not_connected: { tone: 'neutral', label: 'Not connected' },
-  error: { tone: 'neg', label: 'Error' },
+const STATUS: Record<ConnectionStatus, { tone: Tone; label: MessageKey }> = {
+  demo: { tone: 'warn', label: 'status.demo' },
+  connected: { tone: 'pos', label: 'status.connected' },
+  not_connected: { tone: 'neutral', label: 'status.not_connected' },
+  error: { tone: 'neg', label: 'status.error' },
 }
 
 export function StatusBadge({ status }: { status: ConnectionStatus }) {
   const s = STATUS[status]
+  const { t } = useT()
   return (
     <Badge tone={s.tone} dot>
-      {s.label}
+      {t(s.label)}
     </Badge>
   )
 }

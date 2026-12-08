@@ -16,6 +16,7 @@ import { DataTable } from '@/components/ui/Table'
 import { useFilters } from '@/context/FiltersContext'
 import { useToast } from '@/context/ToastContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
+import { useT } from '@/i18n/I18nProvider'
 import { api } from '@/lib/api'
 import { PLATFORMS } from '@/lib/catalog'
 import { formatMoney, formatNumber } from '@/lib/format'
@@ -31,11 +32,12 @@ export default function ApplicationsPage() {
   const [editing, setEditing] = useState<Application | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [deleting, setDeleting] = useState<Application | null>(null)
+  const { t, tx } = useT()
 
   const filtered =
     apps?.filter(
       (a) =>
-        (!query || a.name.toLowerCase().includes(query.toLowerCase()) || a.category.toLowerCase().includes(query.toLowerCase())) &&
+        (!query || a.name.toLowerCase().includes(query.toLowerCase()) || a.category.toLowerCase().includes(query.toLowerCase()) || tx(`category.${a.category}`, a.category).toLowerCase().includes(query.toLowerCase())) &&
         (!platform || a.platforms.includes(platform as Application['platforms'][number])),
     ) ?? []
 
@@ -47,11 +49,11 @@ export default function ApplicationsPage() {
   return (
     <>
       <PageHeader
-        title="Applications"
-        description="Manage the apps whose revenue and analytics DevPulse tracks"
+        title={t('apps.title')}
+        description={t('apps.desc')}
         actions={
           <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" aria-hidden />} onClick={openCreate}>
-            Add application
+            {t('apps.add')}
           </Button>
         }
       />
@@ -59,19 +61,19 @@ export default function ApplicationsPage() {
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" aria-hidden />
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" aria-hidden />
             <Input
               type="search"
-              placeholder="Search by name or category"
-              aria-label="Search applications"
+              placeholder={t('apps.search')}
+              aria-label={t('apps.searchLabel')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="pl-8"
+              className="ps-8"
             />
           </div>
           <div className="w-40">
-            <Select aria-label="Filter by platform" value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              <option value="">All platforms</option>
+            <Select aria-label={t('apps.platformFilter')} value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              <option value="">{t('apps.allPlatforms')}</option>
               {PLATFORMS.map((p) => (
                 <option key={p.value} value={p.value}>
                   {p.label}
@@ -80,8 +82,8 @@ export default function ApplicationsPage() {
             </Select>
           </div>
           {apps && (
-            <span className="ml-auto text-xs text-subtle">
-              {filtered.length} of {apps.length}
+            <span className="ms-auto text-xs text-subtle">
+              {t('apps.countOf', { shown: filtered.length, total: apps.length })}
             </span>
           )}
         </div>
@@ -97,27 +99,27 @@ export default function ApplicationsPage() {
         ) : apps.length === 0 ? (
           <EmptyState
             icon={<Smartphone className="h-4 w-4" />}
-            title="No applications yet"
-            description="Add your first app to start organising revenue and analytics by product."
+            title={t('apps.emptyTitle')}
+            description={t('apps.emptyBody')}
             action={
               <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" aria-hidden />} onClick={openCreate}>
-                Add application
+                {t('apps.add')}
               </Button>
             }
             className="py-16"
           />
         ) : filtered.length === 0 ? (
-          <EmptyState title="No matching applications" description="Try a different search term or platform." />
+          <EmptyState title={t('apps.noMatch')} description={t('apps.noMatchBody')} />
         ) : (
           <DataTable
-            caption="Applications"
+            caption={t('apps.title')}
             rows={filtered}
             rowKey={(a) => a.id}
             onRowClick={(a) => navigate(`/applications/${a.id}`)}
             columns={[
               {
                 key: 'name',
-                header: 'Application',
+                header: t('col.application'),
                 cell: (a) => (
                   <span className="flex items-center gap-3">
                     <AppIcon icon={a.icon} color={a.color} />
@@ -129,40 +131,40 @@ export default function ApplicationsPage() {
                       >
                         {a.name}
                       </Link>
-                      <span className="block truncate text-xs text-subtle">{a.bundle_id ?? a.category}</span>
+                      <span className="block truncate text-xs text-subtle">{a.bundle_id ?? tx(`category.${a.category}`, a.category)}</span>
                     </span>
                   </span>
                 ),
               },
-              { key: 'platform', header: 'Platforms', hideBelow: 'md', cell: (a) => <PlatformTags platforms={a.platforms} /> },
-              { key: 'category', header: 'Category', hideBelow: 'lg', cell: (a) => <span className="text-muted">{a.category}</span> },
+              { key: 'platform', header: t('col.platforms'), hideBelow: 'md', cell: (a) => <PlatformTags platforms={a.platforms} /> },
+              { key: 'category', header: t('col.category'), hideBelow: 'lg', cell: (a) => <span className="text-muted">{tx(`category.${a.category}`, a.category)}</span> },
               {
                 key: 'status',
-                header: 'Connection',
+                header: t('col.connection'),
                 hideBelow: 'sm',
                 cell: (a) => (
                   <span className="flex items-center gap-1.5">
                     <StatusBadge status={a.connection_status} />
-                    {!a.is_demo && <Badge>User added</Badge>}
+                    {!a.is_demo && <Badge>{t('apps.userAdded')}</Badge>}
                   </span>
                 ),
               },
               {
                 key: 'revenue',
-                header: 'Revenue (30d)',
+                header: t('col.revenue30'),
                 align: 'right',
                 cell: (a) => (a.connection_status === 'not_connected' ? <span className="text-subtle">—</span> : formatMoney(a.revenue_30d_minor, a.currency)),
               },
               {
                 key: 'subs',
-                header: 'Active subs',
+                header: t('col.activeSubs'),
                 align: 'right',
                 hideBelow: 'sm',
                 cell: (a) => (a.connection_status === 'not_connected' ? <span className="text-subtle">—</span> : formatNumber(a.active_subscriptions)),
               },
               {
                 key: 'actions',
-                header: <span className="sr-only">Actions</span>,
+                header: <span className="sr-only">{t('col.actions')}</span>,
                 align: 'right',
                 className: 'w-10',
                 cell: (a) => (
@@ -174,7 +176,7 @@ export default function ApplicationsPage() {
                           type="button"
                           onClick={toggle}
                           aria-expanded={open}
-                          aria-label={`Actions for ${a.name}`}
+                          aria-label={t('apps.actionsFor', { name: a.name })}
                           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle hover:bg-surface-3 hover:text-fg"
                         >
                           <MoreHorizontal className="h-4 w-4" />
@@ -190,7 +192,7 @@ export default function ApplicationsPage() {
                               navigate(`/applications/${a.id}`)
                             }}
                           >
-                            View analytics
+                            {t('apps.viewAnalytics')}
                           </MenuItem>
                           <MenuItem
                             icon={<Filter className="h-3.5 w-3.5" />}
@@ -200,7 +202,7 @@ export default function ApplicationsPage() {
                               navigate('/')
                             }}
                           >
-                            Filter dashboard
+                            {t('apps.filterDashboard')}
                           </MenuItem>
                           <MenuItem
                             icon={<Pencil className="h-3.5 w-3.5" />}
@@ -210,7 +212,7 @@ export default function ApplicationsPage() {
                               setFormOpen(true)
                             }}
                           >
-                            Edit details
+                            {t('apps.editDetails')}
                           </MenuItem>
                           <MenuItem
                             danger
@@ -220,7 +222,7 @@ export default function ApplicationsPage() {
                               setDeleting(a)
                             }}
                           >
-                            Delete
+                            {t('common.delete')}
                           </MenuItem>
                         </div>
                       )}
@@ -240,26 +242,25 @@ export default function ApplicationsPage() {
         onSaved={(a) => {
           setFormOpen(false)
           invalidate()
-          toast(editing ? `Saved ${a.name}` : `Added ${a.name}`)
+          toast(editing ? t('apps.saved', { name: a.name }) : t('apps.added', { name: a.name }))
         }}
       />
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title={`Delete ${deleting?.name ?? 'application'}?`}
+        title={t('apps.deleteTitle', { name: deleting?.name ?? t('apps.fallbackName') })}
         description={
           <>
-            This removes the application and all of its stored revenue, subscription, advertising and analytics records from this
-            workspace.
-            {deleting?.is_demo && ' Demo apps can be restored from Settings → Account → Reset demo workspace.'}
+            {t('apps.deleteBody')}
+            {deleting?.is_demo && ` ${t('apps.deleteDemoHint')}`}
           </>
         }
-        confirmLabel="Delete application"
+        confirmLabel={t('apps.deleteConfirm')}
         onConfirm={async () => {
           if (!deleting) return
           await api.deleteApplication(deleting.id)
           invalidate()
-          toast(`Deleted ${deleting.name}`)
+          toast(t('apps.deleted', { name: deleting.name }))
         }}
       />
     </>
@@ -272,7 +273,7 @@ function MenuItem({ icon, children, onClick, danger }: { icon: ReactNode; childr
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-surface-2 ${danger ? 'text-neg' : 'text-muted hover:text-fg'}`}
+      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-start hover:bg-surface-2 ${danger ? 'text-neg' : 'text-muted hover:text-fg'}`}
     >
       <span aria-hidden>{icon}</span>
       {children}

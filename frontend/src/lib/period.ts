@@ -31,6 +31,3 @@ export function resolveRange(preset: Preset, start: string, end: string, today =
   }
 }
 
-export function presetLabel(preset: Preset) {
-  return PRESETS.find((p) => p.value === preset)?.label ?? 'Custom range'
-}

@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/I18nProvider'
 import { formatBucket } from '@/lib/format'
 import type { Granularity } from '@/lib/types'
 
@@ -24,6 +25,7 @@ export function ChartTooltip({
   format: (v: number, key: string) => string
   total?: boolean
 }) {
+  const { t } = useT()
   if (!active || !payload?.length || !label) return null
   const rows = payload.filter((p) => p.value !== undefined)
   const sum = rows.reduce((a, r) => a + Number(r.value ?? 0), 0)
@@ -42,7 +44,7 @@ export function ChartTooltip({
         ))}
         {total && rows.length > 1 && (
           <div className="mt-1 flex items-center justify-between gap-4 border-t border-border pt-1">
-            <span className="text-muted">Total</span>
+            <span className="text-muted">{t('common.total')}</span>
             <span className="tabular font-semibold text-fg">{format(sum, 'total')}</span>
           </div>
         )}

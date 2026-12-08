@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/Button'
 import { useWorkspace } from '@/context/WorkspaceContext'
+import { useT } from '@/i18n/I18nProvider'
 import { ApiError } from '@/lib/api'
 import { Logo, SidebarContent } from './Sidebar'
 import { Notifications } from './Notifications'
@@ -10,6 +11,7 @@ import { Notifications } from './Notifications'
 export function AppShell() {
   const [drawer, setDrawer] = useState(false)
   const location = useLocation()
+  const { t } = useT()
 
   useEffect(() => setDrawer(false), [location.pathname])
   useEffect(() => {
@@ -18,18 +20,18 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded focus:bg-accent focus:px-3 focus:py-1.5 focus:text-accent-fg">
-        Skip to content
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[70] focus:rounded focus:bg-accent focus:px-3 focus:py-1.5 focus:text-accent-fg">
+        {t('nav.skip')}
       </a>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border bg-bg lg:block">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-56 border-e border-border bg-bg lg:block">
         <SidebarContent />
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t('nav.navigation')}>
           <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} aria-hidden />
-          <aside className="absolute inset-y-0 left-0 w-64 animate-fade-in border-r border-border bg-bg">
-            <IconButton label="Close navigation" onClick={() => setDrawer(false)} className="absolute right-2 top-3">
+          <aside className="absolute inset-y-0 start-0 w-64 animate-fade-in border-e border-border bg-bg">
+            <IconButton label={t('nav.close')} onClick={() => setDrawer(false)} className="absolute end-2 top-3">
               <X className="h-4 w-4" />
             </IconButton>
             <SidebarContent onNavigate={() => setDrawer(false)} />
@@ -37,10 +39,10 @@ export function AppShell() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-56">
+      <div className="flex min-w-0 flex-1 flex-col lg:ps-56">
         <header className="sticky top-0 z-20 flex h-12 items-center justify-between border-b border-border bg-bg/85 px-3 backdrop-blur lg:hidden">
           <div className="flex items-center gap-2">
-            <IconButton label="Open navigation" onClick={() => setDrawer(true)}>
+            <IconButton label={t('nav.open')} onClick={() => setDrawer(true)}>
               <Menu className="h-4 w-4" />
             </IconButton>
             <Logo />
@@ -59,14 +61,15 @@ export function AppShell() {
 /** Shown on every page when the backend can't be reached, with the command to start it. */
 function ApiOfflineBanner() {
   const { settingsError, reloadSettings, invalidate } = useWorkspace()
+  const { t } = useT()
   if (!(settingsError instanceof ApiError) || settingsError.status !== 0) return null
   return (
     <div role="alert" className="mb-5 flex flex-wrap items-start gap-3 rounded-lg border border-neg/30 bg-neg/5 p-4 text-xs leading-relaxed text-muted">
       <ServerCrash className="mt-px h-4 w-4 shrink-0 text-neg" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-fg">The DevPulse backend is not running</p>
-        <p className="mt-1">Pages need the API to load data. Start it in a separate terminal, then retry:</p>
-        <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-2xs text-fg">
+        <p className="text-[13px] font-medium text-fg">{t('offline.title')}</p>
+        <p className="mt-1">{t('offline.body')}</p>
+        <pre dir="ltr" className="mt-2 overflow-x-auto rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-2xs text-fg">
           cd backend{'\n'}source .venv/bin/activate   # Windows: .venv\Scripts\activate{'\n'}uvicorn app.main:app --reload --port 8000
         </pre>
       </div>
@@ -77,7 +80,7 @@ function ApiOfflineBanner() {
           invalidate()
         }}
       >
-        Retry
+        {t('offline.retry')}
       </Button>
     </div>
   )

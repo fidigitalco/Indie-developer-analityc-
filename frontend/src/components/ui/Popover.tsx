@@ -37,7 +37,7 @@ export function Popover({
         <div
           className={clsx(
             'absolute top-full z-40 mt-1.5 animate-fade-in rounded-lg border border-border-strong bg-surface shadow-xl shadow-black/30',
-            align === 'right' ? 'right-0' : 'left-0',
+            align === 'right' ? 'end-0' : 'start-0',
             className,
           )}
         >

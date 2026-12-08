@@ -1,7 +1,7 @@
 """Deterministic insight rules. Same input → same output; no external calls."""
 
 from app.insights.base import InsightContext
-from app.schemas import InsightOut
+from app.schemas import InsightOut, InsightParam, InsightText
 from app.services.analytics import churn_rate, pct_change
 
 SEVERITY_ORDER = {"negative": 0, "warning": 1, "positive": 2, "neutral": 3}
@@ -14,6 +14,18 @@ def _money(minor: float, currency: str) -> str:
 
 def _pct(x: float) -> str:
     return f"{x * 100:+.1f}%"
+
+
+def _tx(
+    title: str, body: list[str], metric_key: str | None, **params: tuple[str, float | int | str]
+) -> InsightText:
+    """Translation keys (under ``insight.``) plus typed raw values for client-side localisation."""
+    return InsightText(
+        title=f"insight.{title}",
+        body=[f"insight.{b}" for b in body],
+        metric=f"insight.{metric_key}" if metric_key else None,
+        params={k: InsightParam(type=t, value=v) for k, (t, v) in params.items()},
+    )
 
 
 class RuleBasedInsightProvider:
@@ -55,6 +67,13 @@ class RuleBasedInsightProvider:
                 metric_label="Gross revenue",
                 metric_value=_pct(ch),
                 link="/revenue",
+                i18n=_tx(
+                    "revenue-stable.title",
+                    ["revenue-stable.body"],
+                    "revenue.metric",
+                    cur=("money", cur),
+                    metric=("change", ch),
+                ),
             )
         up = ch > 0
         return InsightOut(
@@ -67,6 +86,15 @@ class RuleBasedInsightProvider:
             metric_label="Gross revenue",
             metric_value=_pct(ch),
             link="/revenue",
+            i18n=_tx(
+                "revenue-up.title" if up else "revenue-down.title",
+                ["revenue-trend.body"],
+                "revenue.metric",
+                cur=("money", cur),
+                prev=("money", prev),
+                days=("int", ctx.period.days),
+                metric=("change", ch),
+            ),
         )
 
     def _concentration(self, ctx: InsightContext) -> InsightOut | None:
@@ -94,6 +122,17 @@ class RuleBasedInsightProvider:
             metric_label="Revenue share",
             metric_value=f"{share * 100:.0f}%",
             link=f"/applications/{app_id}",
+            i18n=_tx(
+                "concentration-major.title" if share >= 0.5 else "concentration-top.title",
+                [
+                    "concentration.body",
+                    "concentration.risk" if share >= 0.6 else "concentration.largest",
+                ],
+                "concentration.metric",
+                app=("text", name),
+                share=("percent0", share),
+                metric=("percent0", share),
+            ),
         )
 
     def _cancellations(self, ctx: InsightContext) -> InsightOut | None:
@@ -103,6 +142,10 @@ class RuleBasedInsightProvider:
             return None
         churn = churn_rate(cur, ctx.subs.active_start, ctx.period.days)
         churn_txt = f" 30-day churn is {churn * 100:.1f}%." if churn is not None else ""
+        body = ["cancellations.body"] + (["cancellations.churn"] if churn is not None else [])
+        params = {"cur": ("int", cur), "prev": ("int", prev), "metric": ("change", ch)}
+        if churn is not None:
+            params["churn"] = ("percent", churn)
         if ch > 0:
             return InsightOut(
                 id="cancellations-up",
@@ -113,6 +156,7 @@ class RuleBasedInsightProvider:
                 metric_label="Cancellations",
                 metric_value=_pct(ch),
                 link="/subscriptions",
+                i18n=_tx("cancellations-up.title", body, "cancellations.metric", **params),
             )
         return InsightOut(
             id="cancellations-down",
@@ -123,6 +167,7 @@ class RuleBasedInsightProvider:
             metric_label="Cancellations",
             metric_value=_pct(ch),
             link="/subscriptions",
+            i18n=_tx("cancellations-down.title", body, "cancellations.metric", **params),
         )
 
     def _ads(self, ctx: InsightContext) -> InsightOut | None:
@@ -132,12 +177,21 @@ class RuleBasedInsightProvider:
         ecpm_ch = pct_change(ctx.ads.ecpm, ctx.ads_prev.ecpm)
         imp_ch = pct_change(ctx.ads.impressions, ctx.ads_prev.impressions)
         driver = ""
+        body = ["ads.body"]
+        params = {
+            "cur": ("money", ctx.ads.earnings),
+            "prev": ("money", ctx.ads_prev.earnings),
+            "metric": ("change", ch),
+        }
         if ecpm_ch is not None and imp_ch is not None:
+            by_ecpm = abs(ecpm_ch) >= abs(imp_ch)
             driver = (
                 f" Main driver: eCPM ({_pct(ecpm_ch)})."
-                if abs(ecpm_ch) >= abs(imp_ch)
+                if by_ecpm
                 else f" Main driver: impressions ({_pct(imp_ch)})."
             )
+            body.append("ads.driverEcpm" if by_ecpm else "ads.driverImpressions")
+            params["change"] = ("change", ecpm_ch if by_ecpm else imp_ch)
         down = ch < 0
         return InsightOut(
             id="ads-trend",
@@ -149,6 +203,7 @@ class RuleBasedInsightProvider:
             metric_label="Ad earnings",
             metric_value=_pct(ch),
             link="/advertising",
+            i18n=_tx("ads-down.title" if down else "ads-up.title", body, "ads.metric", **params),
         )
 
     def _refunds(self, ctx: InsightContext) -> InsightOut | None:
@@ -167,6 +222,13 @@ class RuleBasedInsightProvider:
             metric_label="Refund rate",
             metric_value=f"{rate * 100:.1f}%",
             link="/revenue",
+            i18n=_tx(
+                "refund-rate.title",
+                ["refund-rate.body"],
+                "refund-rate.metric",
+                rate=("percent", rate),
+                metric=("percent", rate),
+            ),
         )
 
     def _mrr(self, ctx: InsightContext) -> InsightOut | None:
@@ -183,6 +245,14 @@ class RuleBasedInsightProvider:
             metric_label="MRR",
             metric_value=_pct(ch),
             link="/subscriptions",
+            i18n=_tx(
+                "mrr-up.title" if ch > 0 else "mrr-down.title",
+                ["mrr.body"],
+                "mrr.metric",
+                cur=("money", ctx.subs.mrr_end),
+                prev=("money", ctx.subs_prev.mrr_end),
+                metric=("change", ch),
+            ),
         )
 
     def _fastest_growing_app(self, ctx: InsightContext) -> InsightOut | None:
@@ -204,4 +274,11 @@ class RuleBasedInsightProvider:
             metric_label="Revenue change",
             metric_value=_pct(best[1]),
             link=f"/applications/{best[0]}",
+            i18n=_tx(
+                "fastest-app.title",
+                ["fastest-app.body"],
+                "fastest-app.metric",
+                app=("text", name),
+                metric=("change", best[1]),
+            ),
         )

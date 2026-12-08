@@ -109,6 +109,20 @@ npm run build
 - In-app notification center, plus loading, empty and error states on every page.
   Responsive from 360 px up, with keyboard-accessible dialogs and menus.
 
+## Languages
+
+The UI ships in 20 languages: English, Azərbaycan, Türkçe, Русский, Українська, Қазақ, Oʻzbek, Español, Português,
+Français, Deutsch, Italiano, Polski, العربية (RTL), فارسی (RTL), हिन्दी, 中文, 日本語, 한국어 and Bahasa Indonesia.
+
+- On the first visit the language is detected from the browser (`navigator.languages`) and then remembered
+  (`localStorage['devpulse.lang']`). Users can change it under **Settings → Preferences → Language**.
+- Numbers, currencies and dates follow the selected language; Arabic and Persian switch the layout to right-to-left.
+- `frontend/src/i18n/locales/en.ts` is the source of truth. Other locales are loaded lazily, and any missing key
+  falls back to English. Run `node scripts/check-locales.mjs` (in `frontend/`) to find missing keys or broken
+  `{placeholders}`.
+- The API keeps English text but also returns translation keys and raw values (`Insight.i18n`,
+  `Notification.template` / `params`), so generated insights and notifications are translated in the browser.
+
 ## Project layout
 
 ```

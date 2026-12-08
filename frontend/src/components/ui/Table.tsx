@@ -40,7 +40,7 @@ export function DataTable<T>({
                 scope="col"
                 className={clsx(
                   'whitespace-nowrap px-4 py-2 font-medium',
-                  c.align === 'right' ? 'text-right' : 'text-left',
+                  c.align === 'right' ? 'text-end' : 'text-start',
                   c.hideBelow && hide[c.hideBelow],
                 )}
               >
@@ -61,7 +61,7 @@ export function DataTable<T>({
                   key={c.key}
                   className={clsx(
                     'whitespace-nowrap px-4 py-2.5',
-                    c.align === 'right' ? 'text-right tabular' : 'text-left',
+                    c.align === 'right' ? 'text-end tabular' : 'text-start',
                     c.hideBelow && hide[c.hideBelow],
                     c.className,
                   )}

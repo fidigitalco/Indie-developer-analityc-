@@ -16,28 +16,30 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { ChangeCell, DataTable } from '@/components/ui/Table'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useAnalytics, useMoneyFormatters } from '@/hooks/useAnalytics'
+import { useT } from '@/i18n/I18nProvider'
 import { api } from '@/lib/api'
 import { formatPercent } from '@/lib/format'
 import type { BreakdownItem } from '@/lib/types'
 
-const HIST: SeriesDef[] = [
-  { key: 'gross', label: 'Gross revenue', slot: 0 },
-  { key: 'net', label: 'Net revenue', slot: 1 },
-]
-const DEDUCTIONS: SeriesDef[] = [
-  { key: 'commissions', label: 'Commissions', slot: 1 },
-  { key: 'refunds', label: 'Refunds', slot: 2 },
-]
-const BY_SOURCE: SeriesDef[] = SOURCE_ORDER.map((k) => ({ key: k, label: SOURCE_LABEL[k], slot: SOURCE_SLOT[k] }))
 
 export default function RevenuePage() {
   const { data, error, loading, fetching, reload } = useAnalytics(api.revenue)
   const { money, moneyAxis, currency } = useMoneyFormatters()
   const theme = useChartTheme()
   const [view, setView] = useState<'history' | 'source' | 'deductions'>('history')
+  const { t, tx } = useT()
+  const HIST: SeriesDef[] = [
+    { key: 'gross', label: t('series.gross'), slot: 0 },
+    { key: 'net', label: t('series.net'), slot: 1 },
+  ]
+  const DEDUCTIONS: SeriesDef[] = [
+    { key: 'commissions', label: t('series.commissions'), slot: 1 },
+    { key: 'refunds', label: t('series.refunds'), slot: 2 },
+  ]
+  const BY_SOURCE: SeriesDef[] = SOURCE_ORDER.map((k) => ({ key: k, label: tx(`source.${k}`, SOURCE_LABEL[k]), slot: SOURCE_SLOT[k] }))
 
   const header = (
-    <PageHeader title="Revenue" description="Gross, net, refunds and platform commissions" filters fetching={fetching && !loading} />
+    <PageHeader title={t('rev.title')} description={t('rev.desc')} filters fetching={fetching && !loading} />
   )
   if (error && !data)
     return (
@@ -57,9 +59,9 @@ export default function RevenuePage() {
     )
 
   const chart = {
-    history: { series: HIST, kind: 'area' as const, title: 'Historical revenue', desc: 'Gross and net revenue over time' },
-    source: { series: BY_SOURCE, kind: 'stacked' as const, title: 'Revenue by source', desc: 'Gross revenue per platform' },
-    deductions: { series: DEDUCTIONS, kind: 'stacked' as const, title: 'Deductions', desc: 'Platform commissions and refunds' },
+    history: { series: HIST, kind: 'area' as const, title: t('rev.historyTitle'), desc: t('rev.historyDesc') },
+    source: { series: BY_SOURCE, kind: 'stacked' as const, title: t('rev.sourceTitle'), desc: t('rev.sourceDesc') },
+    deductions: { series: DEDUCTIONS, kind: 'stacked' as const, title: t('rev.deductionsTitle'), desc: t('rev.deductionsDesc') },
   }[view]
 
   return (
@@ -81,11 +83,11 @@ export default function RevenuePage() {
             height={300}
             actions={
               <Segmented
-                label="Revenue view"
+                label={t('rev.view')}
                 options={[
-                  { value: 'history', label: 'History' },
-                  { value: 'source', label: 'Sources' },
-                  { value: 'deductions', label: 'Deductions' },
+                  { value: 'history', label: t('rev.history') },
+                  { value: 'source', label: t('rev.sources') },
+                  { value: 'deductions', label: t('rev.deductions') },
                 ]}
                 value={view}
                 onChange={setView}
@@ -94,25 +96,25 @@ export default function RevenuePage() {
           />
           <div className="space-y-4">
             <Card>
-              <CardHeader title="Gross to net" description="Where the money goes" />
+              <CardHeader title={t('rev.grossToNet')} description={t('rev.whereMoney')} />
               <div className="p-4">{loading ? <Skeleton className="h-40" /> : <Waterfall items={data!.breakdowns.waterfall} format={money} />}</div>
             </Card>
             <Card>
-              <CardHeader title="Revenue by type" />
+              <CardHeader title={t('rev.byType')} />
               <div className="p-4">
-                {loading ? <Skeleton className="h-24" /> : <BarList items={data!.breakdowns.types} format={money} color={theme.series[0]} />}
+                {loading ? <Skeleton className="h-24" /> : <BarList items={data!.breakdowns.types} format={money} color={theme.series[0]} labelPrefix="rtype" />}
               </div>
             </Card>
           </div>
         </div>
 
         <BreakdownTable
-          title="Revenue by application"
+          title={t('rev.byApp')}
           items={data?.breakdowns.applications}
           loading={loading}
           linkApps
         />
-        <BreakdownTable title="Revenue by source" items={data?.breakdowns.sources} loading={loading} />
+        <BreakdownTable title={t('rev.bySource')} items={data?.breakdowns.sources} loading={loading} />
         {data && <Assumptions items={data.assumptions} />}
       </div>
     </>
@@ -133,11 +135,12 @@ function BreakdownTable({
 }) {
   const { money } = useMoneyFormatters()
   const { apps } = useWorkspace()
+  const { t, tx } = useT()
   const byId = new Map(apps?.map((a) => [String(a.id), a]))
   const n = (r: BreakdownItem, k: string) => Number(r.extra[k] ?? 0)
   return (
     <Card>
-      <CardHeader title={title} description="Gross, deductions and net for the selected period" />
+      <CardHeader title={title} description={t('rev.tableDesc')} />
       <div className="pt-2">
         {loading || !items ? (
           <div className="space-y-2 p-4">
@@ -146,7 +149,7 @@ function BreakdownTable({
             ))}
           </div>
         ) : !items.length ? (
-          <p className="p-8 text-center text-xs text-subtle">No revenue in this period.</p>
+          <p className="p-8 text-center text-xs text-subtle">{t('rev.noRevenue')}</p>
         ) : (
           <DataTable
             caption={title}
@@ -155,7 +158,7 @@ function BreakdownTable({
             columns={[
               {
                 key: 'label',
-                header: linkApps ? 'Application' : 'Source',
+                header: linkApps ? t('col.application') : t('col.source'),
                 cell: (r) => {
                   const app = linkApps ? byId.get(r.key) : undefined
                   return linkApps ? (
@@ -166,22 +169,22 @@ function BreakdownTable({
                       </Link>
                     </span>
                   ) : (
-                    <span className="font-medium">{r.label}</span>
+                    <span className="font-medium">{tx(`source.${r.key}`, r.label)}</span>
                   )
                 },
               },
-              { key: 'gross', header: 'Gross', align: 'right', cell: (r) => money(r.value) },
-              { key: 'refunds', header: 'Refunds', align: 'right', hideBelow: 'md', cell: (r) => <span className="text-muted">{money(n(r, 'refunds'))}</span> },
+              { key: 'gross', header: t('col.gross'), align: 'right', cell: (r) => money(r.value) },
+              { key: 'refunds', header: t('col.refunds'), align: 'right', hideBelow: 'md', cell: (r) => <span className="text-muted">{money(n(r, 'refunds'))}</span> },
               {
                 key: 'commissions',
-                header: 'Commissions',
+                header: t('col.commissions'),
                 align: 'right',
                 hideBelow: 'md',
                 cell: (r) => <span className="text-muted">{money(n(r, 'commissions'))}</span>,
               },
-              { key: 'net', header: 'Net', align: 'right', cell: (r) => <span className="font-medium">{money(n(r, 'net'))}</span> },
-              { key: 'share', header: 'Share', align: 'right', hideBelow: 'sm', cell: (r) => <span className="text-muted">{formatPercent(r.share)}</span> },
-              { key: 'growth', header: 'Growth', align: 'right', cell: (r) => <ChangeCell value={r.previous ? (r.value - r.previous) / r.previous : null} /> },
+              { key: 'net', header: t('col.net'), align: 'right', cell: (r) => <span className="font-medium">{money(n(r, 'net'))}</span> },
+              { key: 'share', header: t('col.share'), align: 'right', hideBelow: 'sm', cell: (r) => <span className="text-muted">{formatPercent(r.share)}</span> },
+              { key: 'growth', header: t('col.growth'), align: 'right', cell: (r) => <ChangeCell value={r.previous ? (r.value - r.previous) / r.previous : null} /> },
             ]}
           />
         )}

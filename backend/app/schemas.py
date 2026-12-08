@@ -203,6 +203,22 @@ class AnalyticsResponse(BaseModel):
 
 
 # ------------------------------------------------------------------ insights
+class InsightParam(BaseModel):
+    """A raw value the client formats in the user's locale."""
+
+    type: Literal["money", "percent", "percent0", "change", "int", "text"]
+    value: float | int | str
+
+
+class InsightText(BaseModel):
+    """Translation keys + raw parameters so clients can localise the English text."""
+
+    title: str
+    body: list[str]
+    metric: str | None = None
+    params: dict[str, InsightParam] = {}
+
+
 class InsightOut(BaseModel):
     id: str
     severity: Literal["positive", "negative", "warning", "neutral"]
@@ -212,6 +228,7 @@ class InsightOut(BaseModel):
     metric_label: str | None = None
     metric_value: str | None = None
     link: str | None = None
+    i18n: InsightText | None = None
 
 
 class InsightsResponse(BaseModel):
@@ -228,6 +245,8 @@ class NotificationOut(ORM):
     kind: str
     title: str
     body: str
+    template: str | None = None
+    params: dict[str, str | int | float] | None = None
     link: str | None
     created_at: datetime
     read_at: datetime | None

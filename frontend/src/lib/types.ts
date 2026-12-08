@@ -164,6 +164,19 @@ export interface Insight {
   metric_label: string | null
   metric_value: string | null
   link: string | null
+  i18n: InsightText | null
+}
+
+export interface InsightParam {
+  type: 'money' | 'percent' | 'percent0' | 'change' | 'int' | 'text'
+  value: number | string
+}
+
+export interface InsightText {
+  title: string
+  body: string[]
+  metric: string | null
+  params: Record<string, InsightParam>
 }
 
 export interface InsightsResponse {
@@ -179,6 +192,8 @@ export interface AppNotification {
   kind: string
   title: string
   body: string
+  template: string | null
+  params: Record<string, string | number> | null
   link: string | null
   created_at: string
   read_at: string | null

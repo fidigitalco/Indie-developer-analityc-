@@ -155,6 +155,7 @@ def _seed_notifications(db: Session, ws: Workspace, integrations: dict[str, Inte
             Notification(
                 workspace_id=ws.id,
                 kind="system",
+                template="welcome",
                 title="Welcome to DevPulse",
                 body="This workspace is filled with demo data so you can explore every screen. "
                 "Nothing here comes from a real account.",
@@ -164,6 +165,8 @@ def _seed_notifications(db: Session, ws: Workspace, integrations: dict[str, Inte
             Notification(
                 workspace_id=ws.id,
                 kind="sync",
+                template="demo_sync",
+                params={"dupes": dupes},
                 title="Demo sync completed",
                 body=f"RevenueCat demo records overlapping App Store and Google Play were reconciled: "
                 f"{dupes:,} duplicates skipped.",
@@ -173,6 +176,7 @@ def _seed_notifications(db: Session, ws: Workspace, integrations: dict[str, Inte
             Notification(
                 workspace_id=ws.id,
                 kind="insight",
+                template="ads_down",
                 title="Advertising revenue is down",
                 body="AdMob estimated earnings fell compared with the previous period.",
                 link="/insights",

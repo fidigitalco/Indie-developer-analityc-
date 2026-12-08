@@ -12,31 +12,33 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useWorkspace } from '@/context/WorkspaceContext'
+import { useT } from '@/i18n/I18nProvider'
+import type { MessageKey } from '@/i18n/locales/en'
 
 interface NavItem {
   to: string
-  label: string
+  label: MessageKey
   icon: LucideIcon
   end?: boolean
 }
 
-const NAV: { title: string; items: NavItem[] }[] = [
-  { title: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
+const NAV: { title: MessageKey; items: NavItem[] }[] = [
+  { title: 'nav.overview', items: [{ to: '/', label: 'nav.dashboard', icon: LayoutDashboard, end: true }] },
   {
-    title: 'Analytics',
+    title: 'nav.analytics',
     items: [
-      { to: '/revenue', label: 'Revenue', icon: BadgeDollarSign },
-      { to: '/subscriptions', label: 'Subscriptions', icon: Repeat },
-      { to: '/advertising', label: 'Advertising', icon: Megaphone },
-      { to: '/insights', label: 'Insights', icon: Lightbulb },
+      { to: '/revenue', label: 'nav.revenue', icon: BadgeDollarSign },
+      { to: '/subscriptions', label: 'nav.subscriptions', icon: Repeat },
+      { to: '/advertising', label: 'nav.advertising', icon: Megaphone },
+      { to: '/insights', label: 'nav.insights', icon: Lightbulb },
     ],
   },
   {
-    title: 'Workspace',
+    title: 'nav.workspace',
     items: [
-      { to: '/applications', label: 'Applications', icon: Smartphone },
-      { to: '/integrations', label: 'Integrations', icon: Plug },
-      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/applications', label: 'nav.applications', icon: Smartphone },
+      { to: '/integrations', label: 'nav.integrations', icon: Plug },
+      { to: '/settings', label: 'nav.settings', icon: Settings },
     ],
   },
 ]
@@ -55,15 +57,16 @@ export function Logo() {
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { settings, demoMode, apps } = useWorkspace()
+  const { t } = useT()
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center px-4">
         <Logo />
       </div>
-      <nav aria-label="Main" className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
+      <nav aria-label={t('nav.main')} className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
         {NAV.map((group) => (
           <div key={group.title}>
-            <div className="mb-1 px-2 text-2xs font-medium uppercase tracking-wider text-subtle">{group.title}</div>
+            <div className="mb-1 px-2 text-2xs font-medium uppercase tracking-wider text-subtle">{t(group.title)}</div>
             <ul className="space-y-px">
               {group.items.map((item) => (
                 <li key={item.to}>
@@ -81,9 +84,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     {({ isActive }) => (
                       <>
                         <item.icon className={clsx('h-4 w-4', isActive ? 'text-accent' : 'text-subtle group-hover:text-muted')} aria-hidden />
-                        {item.label}
+                        {t(item.label)}
                         {item.to === '/applications' && apps && (
-                          <span className="ml-auto text-2xs tabular text-subtle">{apps.length}</span>
+                          <span className="ms-auto text-2xs tabular text-subtle">{apps.length}</span>
                         )}
                       </>
                     )}
@@ -97,7 +100,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-border p-3">
         {demoMode && (
           <div className="mb-3 rounded-md border border-warn/25 bg-warn/5 px-2.5 py-2 text-2xs leading-relaxed text-muted">
-            <span className="font-medium text-warn">Demo mode.</span> Figures are generated sample data, not from real accounts.
+            <span className="font-medium text-warn">{t('demo.sidebarTitle')}</span> {t('demo.sidebarBody')}
           </div>
         )}
         <div className="flex items-center gap-2.5 px-1">
@@ -109,7 +112,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               .join('') ?? '··'}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-xs font-medium text-fg">{settings?.workspace.name ?? 'Loading…'}</div>
+            <div className="truncate text-xs font-medium text-fg">{settings?.workspace.name ?? t('nav.loading')}</div>
             <div className="truncate text-2xs text-subtle">{settings?.user.email ?? ''}</div>
           </div>
         </div>

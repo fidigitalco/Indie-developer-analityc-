@@ -59,6 +59,12 @@ def enable_demo(db: DB, ws: WS, provider: str):
         Notification(
             workspace_id=ws.id,
             kind="sync",
+            template="demo_enabled",
+            params={
+                "provider": REGISTRY[provider].display_name,
+                "inserted": run.records_inserted,
+                "dupes": run.duplicates_skipped,
+            },
             title=f"{REGISTRY[provider].display_name} demo enabled",
             body=f"Demo sync finished: {run.records_inserted:,} new, "
             f"{run.duplicates_skipped:,} already stored.",

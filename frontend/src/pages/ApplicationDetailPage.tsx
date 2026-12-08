@@ -20,6 +20,7 @@ import { useToast } from '@/context/ToastContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useApi } from '@/hooks/useApi'
 import { useMoneyFormatters } from '@/hooks/useAnalytics'
+import { useT } from '@/i18n/I18nProvider'
 import { api, ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import NotFoundPage from './NotFoundPage'
@@ -34,6 +35,7 @@ export default function ApplicationDetailPage() {
   const { money, moneyAxis, count, countAxis, currency } = useMoneyFormatters()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const { t, tx } = useT()
 
   const app = useApi(() => api.application(id), [id, dataVersion])
   const stats = useApi(
@@ -45,15 +47,15 @@ export default function ApplicationDetailPage() {
 
   const a = app.data
   const back = (
-    <IconButton label="Back to applications" onClick={() => navigate('/applications')} className="border border-border-strong">
-      <ArrowLeft className="h-4 w-4" />
+    <IconButton label={t('apps.back')} onClick={() => navigate('/applications')} className="border border-border-strong">
+      <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
     </IconButton>
   )
 
   if (app.error && !a)
     return (
       <>
-        <PageHeader title="Application" leading={back} />
+        <PageHeader title={t('col.application')} leading={back} />
         <Card>
           <ErrorState error={app.error} onRetry={app.reload} />
         </Card>
@@ -71,7 +73,7 @@ export default function ApplicationDetailPage() {
           </>
         }
         title={a?.name ?? <Skeleton className="h-5 w-32" />}
-        description={a ? `${a.category} · ${a.platforms.length} platform${a.platforms.length > 1 ? 's' : ''}` : undefined}
+        description={a ? t('apps.platformCount', { category: tx(`category.${a.category}`, a.category), count: a.platforms.length }) : undefined}
         filters
         appFilter={false}
         fetching={stats.fetching && !stats.loading}
@@ -79,10 +81,10 @@ export default function ApplicationDetailPage() {
           a && (
             <>
               <Button icon={<Pencil className="h-3.5 w-3.5" aria-hidden />} onClick={() => setEditOpen(true)}>
-                Edit
+                {t('common.edit')}
               </Button>
               <Button variant="danger" icon={<Trash2 className="h-3.5 w-3.5" aria-hidden />} onClick={() => setDeleteOpen(true)}>
-                Delete
+                {t('common.delete')}
               </Button>
             </>
           )
@@ -98,15 +100,13 @@ export default function ApplicationDetailPage() {
           <Card>
             <EmptyState
               icon={<Plug className="h-4 w-4" />}
-              title="No data for this application yet"
+              title={t('apps.noDataTitle')}
               description={
-                a?.is_demo
-                  ? 'The integrations that report this demo app are disconnected, or nothing was reported in this period.'
-                  : 'Apps you add are tracked once a live integration (App Store Connect, Google Play, Stripe…) reports for them. Live integrations are not available in this version.'
+                a?.is_demo ? t('apps.noDataDemo') : t('apps.noDataUser')
               }
               action={
                 <Link to="/integrations" className="inline-flex h-8 items-center rounded-md border border-border-strong bg-surface-2 px-3 text-[13px] hover:bg-surface-3">
-                  View integrations
+                  {t('apps.viewIntegrations')}
                 </Link>
               }
               className="py-14"
@@ -118,12 +118,12 @@ export default function ApplicationDetailPage() {
             <div className="grid gap-4 xl:grid-cols-3">
               <ChartCard
                 className="xl:col-span-2"
-                title="Revenue"
-                description="Gross and net revenue"
+                title={t('dash.revenue')}
+                description={t('apps.revenueDesc')}
                 data={s?.series}
                 series={[
-                  { key: 'gross', label: 'Gross revenue', slot: 0 },
-                  { key: 'net', label: 'Net revenue', slot: 1 },
+                  { key: 'gross', label: t('series.gross'), slot: 0 },
+                  { key: 'net', label: t('series.net'), slot: 1 },
                 ]}
                 kind="area"
                 format={money}
@@ -131,26 +131,26 @@ export default function ApplicationDetailPage() {
                 loading={stats.loading}
               />
               <Card>
-                <CardHeader title="Revenue sources" />
+                <CardHeader title={t('dash.sources')} />
                 <div className="p-4">
                   {stats.loading || !s ? (
                     <Skeleton className="h-28" />
                   ) : (
-                    <BarList items={s.breakdowns.sources} format={money} colorFor={(i) => theme.series[SOURCE_SLOT[i.key] ?? 0]} />
+                    <BarList items={s.breakdowns.sources} format={money} labelPrefix="source" colorFor={(i) => theme.series[SOURCE_SLOT[i.key] ?? 0]} />
                   )}
                 </div>
                 <div className="border-t border-border px-4 pb-4 pt-3.5">
-                  <h3 className="mb-3 text-[13px] font-medium">Gross to net</h3>
+                  <h3 className="mb-3 text-[13px] font-medium">{t('dash.grossToNet')}</h3>
                   {stats.loading || !s ? <Skeleton className="h-32" /> : <Waterfall items={s.breakdowns.waterfall ?? []} format={money} />}
                 </div>
               </Card>
             </div>
             <div className="grid gap-4 xl:grid-cols-2">
               <ChartCard
-                title="Downloads"
+                title={t('series.downloads')}
                 showGranularity={false}
                 data={s?.series}
-                series={[{ key: 'downloads', label: 'Downloads', slot: 1 }]}
+                series={[{ key: 'downloads', label: t('series.downloads'), slot: 1 }]}
                 kind="bar"
                 format={count}
                 formatAxis={countAxis}
@@ -158,11 +158,11 @@ export default function ApplicationDetailPage() {
                 height={220}
               />
               <ChartCard
-                title="Daily active users"
+                title={t('series.dau')}
                 showGranularity={false}
-                description="Average per day within each interval"
+                description={t('apps.dauDesc')}
                 data={s?.series}
-                series={[{ key: 'active_users', label: 'Daily active users', slot: 3 }]}
+                series={[{ key: 'active_users', label: t('series.dau'), slot: 3 }]}
                 kind="line"
                 format={count}
                 formatAxis={countAxis}
@@ -174,19 +174,19 @@ export default function ApplicationDetailPage() {
         )}
 
         <Card>
-          <CardHeader title="Details" />
+          <CardHeader title={t('apps.details')} />
           {a ? (
             <dl className="grid gap-x-6 gap-y-4 p-4 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
-              <Detail label="Connection">
+              <Detail label={t('col.connection')}>
                 <StatusBadge status={a.connection_status} />
               </Detail>
-              <Detail label="Platforms">
+              <Detail label={t('col.platforms')}>
                 <PlatformTags platforms={a.platforms} />
               </Detail>
-              <Detail label="Bundle / package ID">
+              <Detail label={t('apps.bundle')}>
                 <span className="font-mono text-xs">{a.bundle_id ?? '—'}</span>
               </Detail>
-              <Detail label="Added">{formatDate(a.created_at.slice(0, 10), true)}</Detail>
+              <Detail label={t('apps.addedOn')}>{formatDate(a.created_at.slice(0, 10), true)}</Detail>
             </dl>
           ) : (
             <Skeleton className="m-4 h-12" />
@@ -201,18 +201,18 @@ export default function ApplicationDetailPage() {
         onSaved={(saved) => {
           setEditOpen(false)
           invalidate()
-          toast(`Saved ${saved.name}`)
+          toast(t('apps.saved', { name: saved.name }))
         }}
       />
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        title={`Delete ${a?.name ?? 'application'}?`}
-        description="This removes the application and all of its stored records from this workspace."
-        confirmLabel="Delete application"
+        title={t('apps.deleteTitle', { name: a?.name ?? t('apps.fallbackName') })}
+        description={t('apps.deleteBody')}
+        confirmLabel={t('apps.deleteConfirm')}
         onConfirm={async () => {
           await api.deleteApplication(id)
-          toast(`Deleted ${a?.name ?? 'application'}`)
+          toast(t('apps.deleted', { name: a?.name ?? t('apps.fallbackName') }))
           navigate('/applications', { replace: true })
           // Refresh shared data after this page unmounts so it doesn't refetch the deleted app.
           setTimeout(invalidate, 0)

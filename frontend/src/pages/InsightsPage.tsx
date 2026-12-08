@@ -7,6 +7,8 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { Segmented } from '@/components/ui/Segmented'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { useAnalytics } from '@/hooks/useAnalytics'
+import { useT } from '@/i18n/I18nProvider'
+import type { MessageKey } from '@/i18n/locales/en'
 import { api } from '@/lib/api'
 import { formatRange } from '@/lib/format'
 import type { Insight } from '@/lib/types'
@@ -16,13 +18,14 @@ type Filter = 'all' | Insight['category']
 export default function InsightsPage() {
   const { data, error, loading, fetching, reload } = useAnalytics(api.insights)
   const [filter, setFilter] = useState<Filter>('all')
+  const { t } = useT()
   const items = data?.insights.filter((i) => filter === 'all' || i.category === filter) ?? []
 
   return (
     <>
       <PageHeader
-        title="Insights"
-        description="Automatic observations comparing the selected period with the previous one"
+        title={t('ins.title')}
+        description={t('ins.desc')}
         filters
         fetching={fetching && !loading}
       />
@@ -30,20 +33,23 @@ export default function InsightsPage() {
         <div className="space-y-3 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented
-              label="Insight category"
+              label={t('ins.category')}
               value={filter}
               onChange={setFilter}
               options={[
-                { value: 'all', label: 'All' },
-                { value: 'revenue', label: 'Revenue' },
-                { value: 'subscriptions', label: 'Subscriptions' },
-                { value: 'advertising', label: 'Advertising' },
-                { value: 'applications', label: 'Apps' },
+                { value: 'all', label: t('ins.all') },
+                { value: 'revenue', label: t('ins.cat.revenue') },
+                { value: 'subscriptions', label: t('ins.cat.subscriptions') },
+                { value: 'advertising', label: t('ins.cat.advertising') },
+                { value: 'applications', label: t('ins.cat.applications') },
               ]}
             />
             {data && (
               <span className="text-xs text-subtle">
-                {formatRange(data.period.start, data.period.end)} vs. {formatRange(data.period.previous_start, data.period.previous_end)}
+                {t('ins.compare', {
+                  range: formatRange(data.period.start, data.period.end),
+                  prev: formatRange(data.period.previous_start, data.period.previous_end),
+                })}
               </span>
             )}
           </div>
@@ -59,11 +65,9 @@ export default function InsightsPage() {
             <Card>
               <EmptyState
                 icon={<Lightbulb className="h-4 w-4" />}
-                title={data?.insights.length ? 'No insights in this category' : 'No insights for this period'}
+                title={data?.insights.length ? t('ins.noneInCat') : t('ins.none')}
                 description={
-                  data?.insights.length
-                    ? 'Try another category.'
-                    : 'Insights appear when there is enough data to compare with the previous period, and something changed meaningfully.'
+                  data?.insights.length ? t('ins.noneInCatBody') : t('ins.noneBody')
                 }
               />
             </Card>
@@ -71,36 +75,30 @@ export default function InsightsPage() {
         </div>
         <div className="space-y-4">
           <Card>
-            <CardHeader title={<span className="inline-flex items-center gap-2"><Cpu className="h-3.5 w-3.5 text-subtle" aria-hidden />Insight engine</span>} />
+            <CardHeader title={<span className="inline-flex items-center gap-2"><Cpu className="h-3.5 w-3.5 text-subtle" aria-hidden />{t('ins.engine')}</span>} />
             <div className="space-y-3 p-4 text-xs leading-relaxed text-muted">
               <div className="flex items-center justify-between">
-                <span>Generator</span>
+                <span>{t('ins.generator')}</span>
                 <Badge tone="info">{data?.generator ?? 'rules-v1'}</Badge>
               </div>
               <div className="flex items-center justify-between">
-                <span>AI provider</span>
-                <Badge>Not configured</Badge>
+                <span>{t('ins.aiProvider')}</span>
+                <Badge>{t('ins.notConfigured')}</Badge>
               </div>
               <p>
-                {data?.generator_description ??
-                  'Deterministic rules comparing the selected period with the previous period of equal length.'}
+                {t('ins.engineDesc')}
               </p>
               <p>
-                Insights are generated from aggregated metrics only. The backend exposes an <code className="rounded bg-surface-3 px-1 py-px text-2xs">InsightProvider</code> interface so an AI
-                model can be added later without changing this page; the rules engine stays as a fallback.
+                {t('ins.engineArch')}
               </p>
             </div>
           </Card>
           <Card>
-            <CardHeader title="Rules evaluated" />
-            <ul className="list-disc space-y-1 px-4 pb-4 pl-8 pt-3 text-xs text-muted marker:text-subtle">
-              <li>Gross revenue change ≥ 2%</li>
-              <li>One app ≥ 40% of revenue</li>
-              <li>Cancellations change ≥ 10%</li>
-              <li>Ad earnings change ≥ 5% (with eCPM / impressions driver)</li>
-              <li>Refunds ≥ 3% of store sales</li>
-              <li>MRR change ≥ 1%</li>
-              <li>Fastest-growing app (≥ 5%)</li>
+            <CardHeader title={t('ins.rules')} />
+            <ul className="list-disc space-y-1 pb-4 pe-4 ps-8 pt-3 text-xs text-muted marker:text-subtle">
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <li key={n}>{t(`ins.rule${n}` as MessageKey)}</li>
+              ))}
             </ul>
           </Card>
         </div>

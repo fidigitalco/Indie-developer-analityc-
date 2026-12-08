@@ -1,5 +1,30 @@
 import type { Currency, Granularity, KpiUnit } from './types'
 
+// Formatting follows the active UI language (set by I18nProvider) and the workspace currency.
+let locale = 'en-US'
+let weekOf = 'Week of {date}'
+let justNow = 'just now'
+
+let namedMonths = true
+
+export function setFormatLocale(l: string) {
+  locale = l
+  // Some browsers ship without month names for a few locales (they print "M11"); use numeric dates there.
+  namedMonths = !/M\d/.test(new Intl.DateTimeFormat(l, { month: 'short', day: 'numeric' }).format(new Date(2026, 10, 9)))
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+function numericDate(d: Date, withYear: boolean) {
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}${withYear ? `.${d.getFullYear()}` : ''}`
+}
+export function setFormatStrings(s: { weekOf: string; justNow: string }) {
+  weekOf = s.weekOf
+  justNow = s.justNow
+}
+export function getFormatLocale() {
+  return locale
+}
+
 // Currency metadata is served by the API; this fallback covers the first render.
 const FALLBACK: Record<string, Pick<Currency, 'code' | 'minor_unit'>> = { USD: { code: 'USD', minor_unit: 2 } }
 let registry: Record<string, Pick<Currency, 'code' | 'minor_unit'>> = FALLBACK
@@ -21,10 +46,10 @@ export function formatMoney(minor: number | null | undefined, currency = 'USD', 
   const major = toMajor(minor, currency)
   const abs = Math.abs(major)
   if (opts.compact && abs >= 10_000) {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(major)
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(major)
   }
   const digits = opts.precise || (abs > 0 && abs < 10) ? minorUnit(currency) : 0
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
     minimumFractionDigits: digits,
@@ -35,30 +60,25 @@ export function formatMoney(minor: number | null | undefined, currency = 'USD', 
 export function formatNumber(n: number | null | undefined, opts: { compact?: boolean } = {}) {
   if (n === null || n === undefined || Number.isNaN(n)) return '—'
   if (opts.compact && Math.abs(n) >= 10_000) {
-    return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+    return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
   }
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n)
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n)
 }
 
 export function formatPercent(r: number | null | undefined, digits = 1) {
   if (r === null || r === undefined || Number.isNaN(r)) return '—'
-  return `${(r * 100).toFixed(digits)}%`
+  return new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(r)
 }
 
 export function formatChange(r: number | null | undefined, unit: KpiUnit = 'money') {
   if (r === null || r === undefined || Number.isNaN(r)) return '—'
   const sign = r > 0 ? '+' : r < 0 ? '−' : ''
-  const v = Math.abs(r * 100).toFixed(1)
-  return unit === 'percent' ? `${sign}${v} pts` : `${sign}${v}%`
+  if (unit === 'percent') {
+    const pts = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(r * 100))
+    return `${sign}${pts} pp`
+  }
+  return `${sign}${formatPercent(Math.abs(r))}`
 }
-
-export function formatKpi(value: number | null, unit: KpiUnit, currency: string, compact = false) {
-  if (unit === 'money') return formatMoney(value, currency, { compact })
-  if (unit === 'percent') return formatPercent(value)
-  return formatNumber(value, { compact })
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** Parse an ISO date (YYYY-MM-DD) as a local calendar date, never shifting by timezone. */
 export function parseDate(iso: string) {
@@ -72,32 +92,39 @@ export function toIsoDate(d: Date) {
 }
 
 export function formatDate(iso: string, withYear = false) {
-  const d = parseDate(iso)
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}${withYear ? `, ${d.getFullYear()}` : ''}`
+  if (!namedMonths) return numericDate(parseDate(iso), withYear)
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) }).format(parseDate(iso))
 }
 
 export function formatBucket(iso: string, g: Granularity, long = false) {
   const d = parseDate(iso)
-  if (g === 'month') return long ? `${MONTHS[d.getMonth()]} ${d.getFullYear()}` : `${MONTHS[d.getMonth()]} ’${String(d.getFullYear()).slice(2)}`
-  if (g === 'week') return long ? `Week of ${formatDate(iso, true)}` : formatDate(iso)
-  return long ? formatDate(iso, true) : formatDate(iso)
+  if (g === 'month' && !namedMonths) return `${pad2(d.getMonth() + 1)}.${long ? d.getFullYear() : String(d.getFullYear()).slice(2)}`
+  if (g === 'month') return new Intl.DateTimeFormat(locale, { month: 'short', year: long ? 'numeric' : '2-digit' }).format(d)
+  if (g === 'week' && long) return weekOf.replace('{date}', formatDate(iso, true))
+  return formatDate(iso, long)
 }
 
 export function formatRange(start: string, end: string) {
   if (start === end) return formatDate(start, true)
-  const sameYear = start.slice(0, 4) === end.slice(0, 4)
-  return `${formatDate(start, !sameYear)} – ${formatDate(end, true)}`
+  if (!namedMonths) return `${formatDate(start, true)} – ${formatDate(end, true)}`
+  const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' })
+  return fmt.formatRange(parseDate(start), parseDate(end))
 }
 
 export function timeAgo(iso: string | null) {
-  if (!iso) return 'Never'
-  const then = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : `${iso}`).getTime()
-  const s = Math.max(0, Math.round((Date.now() - then) / 1000))
-  if (s < 60) return 'just now'
+  if (!iso) return '—'
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  if (s < 60) return justNow
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const m = Math.round(s / 60)
-  if (m < 60) return `${m} min ago`
+  if (m < 60) return rtf.format(-m, 'minute')
   const h = Math.round(m / 60)
-  if (h < 24) return `${h} h ago`
-  const d = Math.round(h / 24)
-  return `${d} d ago`
+  if (h < 24) return rtf.format(-h, 'hour')
+  return rtf.format(-Math.round(h / 24), 'day')
+}
+
+export function formatKpi(value: number | null | undefined, unit: string, currency: string, compact = false) {
+  if (unit === 'money') return formatMoney(value, currency, { compact })
+  if (unit === 'percent') return formatPercent(value)
+  return formatNumber(value, { compact })
 }

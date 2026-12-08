@@ -193,6 +193,9 @@ class Notification(Base):
     kind: Mapped[str] = mapped_column(String(30))  # sync | insight | system
     title: Mapped[str] = mapped_column(String(160))
     body: Mapped[str] = mapped_column(Text, default="")
+    # Translation template id (e.g. "welcome") and its parameters; title/body keep the English text.
+    template: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    params: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     link: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

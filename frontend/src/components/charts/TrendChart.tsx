@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useT } from '@/i18n/I18nProvider'
 import { formatBucket } from '@/lib/format'
 import type { Granularity, SeriesPoint } from '@/lib/types'
 import { ChartTooltip } from './ChartTooltip'
@@ -39,6 +40,7 @@ interface Props {
 
 export function TrendChart({ data, series, kind, granularity, format, formatAxis, height = 260, ariaLabel }: Props) {
   const theme = useChartTheme()
+  const rtl = useT().lang.dir === 'rtl'
   const gid = useId().replace(/:/g, '')
   const rows = data.map((p) => ({ bucket: p.bucket, ...p.values }))
   const color = (s: SeriesDef) => theme.series[s.slot % theme.series.length]
@@ -51,6 +53,7 @@ export function TrendChart({ data, series, kind, granularity, format, formatAxis
   const x = (
     <XAxis
       dataKey="bucket"
+      reversed={rtl}
       tickFormatter={(v: string) => formatBucket(v, granularity)}
       tick={{ fill: theme.axis, fontSize: 11 }}
       tickLine={false}
@@ -62,6 +65,7 @@ export function TrendChart({ data, series, kind, granularity, format, formatAxis
   const y = (
     <YAxis
       tickFormatter={formatAxis}
+      orientation={rtl ? 'right' : 'left'}
       tick={{ fill: theme.axis, fontSize: 11 }}
       tickLine={false}
       axisLine={false}

@@ -1,8 +1,10 @@
 import { formatPercent } from '@/lib/format'
 import type { BreakdownItem } from '@/lib/types'
+import { useT } from '@/i18n/I18nProvider'
 
 /** Gross → deductions → net as labelled bars scaled to gross revenue. */
 export function Waterfall({ items, format }: { items: BreakdownItem[]; format: (v: number) => string }) {
+  const { tx } = useT()
   const gross = items.find((i) => i.key === 'gross')?.value || 1
   return (
     <ul className="space-y-3">
@@ -12,11 +14,11 @@ export function Waterfall({ items, format }: { items: BreakdownItem[]; format: (
         return (
           <li key={i.key}>
             <div className="mb-1 flex justify-between text-xs">
-              <span className={total ? 'font-medium text-fg' : 'text-muted'}>{i.label}</span>
+              <span className={total ? 'font-medium text-fg' : 'text-muted'}>{tx(`waterfall.${i.key}`, i.label)}</span>
               <span className={`tabular ${neg ? 'text-neg' : 'font-medium text-fg'}`}>
                 {neg ? '−' : ''}
                 {format(Math.abs(i.value))}
-                {!total && <span className="ml-1.5 text-subtle">({formatPercent(Math.abs(i.value) / gross)})</span>}
+                {!total && <span className="ms-1.5 text-subtle">({formatPercent(Math.abs(i.value) / gross)})</span>}
               </span>
             </div>
             <div className="h-1.5 rounded-full bg-surface-3">

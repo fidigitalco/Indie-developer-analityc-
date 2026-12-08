@@ -1,5 +1,6 @@
 import { CheckCircle2, AlertCircle, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { useT } from '@/i18n/I18nProvider'
 
 type ToastKind = 'success' | 'error'
 interface Toast {
@@ -12,6 +13,7 @@ const Ctx = createContext<(message: string, kind?: ToastKind) => void>(() => {})
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
+  const i18n = useT()
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
   const push = useCallback(
     (message: string, kind: ToastKind = 'success') => {
@@ -24,7 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" role="status">
+      <div className="pointer-events-none fixed bottom-4 end-4 z-[60] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" role="status">
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -36,7 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <AlertCircle className="mt-px h-4 w-4 shrink-0 text-neg" aria-hidden />
             )}
             <span className="flex-1 text-fg">{t.message}</span>
-            <button onClick={() => dismiss(t.id)} className="text-subtle hover:text-fg" aria-label="Dismiss notification">
+            <button onClick={() => dismiss(t.id)} className="text-subtle hover:text-fg" aria-label={i18n.t('common.dismiss')}>
               <X className="h-3.5 w-3.5" />
             </button>
           </div>

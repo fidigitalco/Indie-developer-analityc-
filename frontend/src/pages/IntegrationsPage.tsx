@@ -10,6 +10,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/context/ToastContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useApi } from '@/hooks/useApi'
+import { useT } from '@/i18n/I18nProvider'
 import { api } from '@/lib/api'
 import { formatNumber, timeAgo } from '@/lib/format'
 import type { Integration } from '@/lib/types'
@@ -23,29 +24,20 @@ const MONOGRAM: Record<string, { text: string; color: string }> = {
   stripe: { text: 'ST', color: '#8b5cf6' },
 }
 
-const CAPABILITY: Record<string, string> = {
-  revenue: 'Revenue',
-  subscriptions: 'Subscriptions',
-  advertising: 'Advertising',
-  app_analytics: 'App analytics',
-}
-
 export default function IntegrationsPage() {
   const { dataVersion, invalidate } = useWorkspace()
   const { data, error, loading, reload } = useApi(api.integrations, [dataVersion])
   const [connecting, setConnecting] = useState<Integration | null>(null)
+  const { t } = useT()
 
   return (
     <>
-      <PageHeader title="Integrations" description="Connect the platforms DevPulse reads revenue and analytics from" />
+      <PageHeader title={t('int.title')} description={t('int.desc')} />
 
       <div className="mb-4 flex gap-3 rounded-lg border border-info/25 bg-info/5 p-3.5 text-xs leading-relaxed text-muted">
         <Info className="mt-px h-4 w-4 shrink-0 text-info" aria-hidden />
         <p>
-          <span className="font-medium text-fg">Live connections are not available in this version.</span> Each provider can run in{' '}
-          <span className="text-warn">demo mode</span>, which serves clearly labelled sample data generated on the server. No credentials are
-          requested or stored. Disconnecting a provider hides its records from every report. Transactions reported by more than one provider
-          (e.g. RevenueCat and App Store Connect) are counted once.
+          <span className="font-medium text-fg">{t('int.notice.title')}</span> {t('int.notice.body')}
         </p>
       </div>
 
@@ -87,6 +79,7 @@ export default function IntegrationsPage() {
 function IntegrationCard({ integration: i, onConnect, onChanged }: { integration: Integration; onConnect: () => void; onChanged: () => void }) {
   const toast = useToast()
   const [busy, setBusy] = useState<'sync' | 'disconnect' | null>(null)
+  const { t, tx } = useT()
   const m = MONOGRAM[i.provider] ?? { text: i.display_name.slice(0, 2).toUpperCase(), color: '#71717a' }
   const active = i.status === 'demo' || i.status === 'connected'
 
@@ -96,9 +89,13 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
       const res = kind === 'sync' ? await api.sync(i.provider) : await api.disconnect(i.provider)
       if (kind === 'sync' && res.last_sync) {
         toast(
-          `${i.display_name}: ${formatNumber(res.last_sync.records_inserted)} new, ${formatNumber(res.last_sync.duplicates_skipped)} already stored`,
+          t('int.syncResult', {
+            name: i.display_name,
+            inserted: formatNumber(res.last_sync.records_inserted),
+            dupes: formatNumber(res.last_sync.duplicates_skipped),
+          }),
         )
-      } else toast(`${i.display_name} disconnected`)
+      } else toast(t('int.disconnected', { name: i.display_name }))
       onChanged()
     } catch (e) {
       toast((e as Error).message, 'error')
@@ -122,27 +119,27 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
             <h2 className="text-sm font-medium">{i.display_name}</h2>
             <StatusBadge status={i.status} />
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-subtle">{i.description}</p>
+          <p className="mt-1 text-xs leading-relaxed text-subtle">{tx(`provider.${i.provider}.desc`, i.description)}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-1 px-4">
         {i.capabilities.map((c) => (
-          <Badge key={c}>{CAPABILITY[c] ?? c}</Badge>
+          <Badge key={c}>{tx(`cap.${c}`, c)}</Badge>
         ))}
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border px-4 py-3 text-xs">
         <div>
-          <dt className="text-subtle">Last synchronization</dt>
-          <dd className="mt-0.5 text-fg">{active && i.last_synced_at ? timeAgo(i.last_synced_at) : 'Never'}</dd>
+          <dt className="text-subtle">{t('int.lastSync')}</dt>
+          <dd className="mt-0.5 text-fg">{active && i.last_synced_at ? timeAgo(i.last_synced_at) : t('common.never')}</dd>
         </div>
         <div>
-          <dt className="text-subtle">Last sync result</dt>
+          <dt className="text-subtle">{t('int.lastResult')}</dt>
           <dd className="mt-0.5 text-fg">
             {active && i.last_sync ? (
-              <span title={`${i.last_sync.records_received} received`}>
-                {formatNumber(i.last_sync.records_inserted)} new
+              <span title={t('int.received', { count: formatNumber(i.last_sync.records_received) })}>
+                {t('int.newCount', { count: formatNumber(i.last_sync.records_inserted) })}
                 {i.last_sync.duplicates_skipped > 0 && (
-                  <span className="text-subtle"> · {formatNumber(i.last_sync.duplicates_skipped)} dup. skipped</span>
+                  <span className="text-subtle"> · {t('int.dupSkipped', { count: formatNumber(i.last_sync.duplicates_skipped) })}</span>
                 )}
               </span>
             ) : (
@@ -155,7 +152,7 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
         {active ? (
           <>
             <Button size="sm" loading={busy === 'sync'} disabled={!!busy} icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />} onClick={() => run('sync')}>
-              Sync now
+              {t('int.syncNow')}
             </Button>
             <Button
               size="sm"
@@ -165,22 +162,22 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
               icon={<Link2Off className="h-3.5 w-3.5" aria-hidden />}
               onClick={() => run('disconnect')}
             >
-              Disconnect
+              {t('int.disconnect')}
             </Button>
           </>
         ) : (
           <Button size="sm" variant="primary" onClick={onConnect}>
-            Connect
+            {t('int.connect')}
           </Button>
         )}
         <a
           href={i.docs_url}
           target="_blank"
           rel="noreferrer noopener"
-          className="ml-auto inline-flex items-center gap-1 text-xs text-subtle hover:text-fg"
+          className="ms-auto inline-flex items-center gap-1 text-xs text-subtle hover:text-fg"
         >
-          API docs <ExternalLink className="h-3 w-3" aria-hidden />
-          <span className="sr-only">(opens in a new tab)</span>
+          {t('common.apiDocs')} <ExternalLink className="h-3 w-3" aria-hidden />
+          <span className="sr-only">{t('common.opensNewTab')}</span>
         </a>
       </div>
     </Card>
@@ -190,15 +187,16 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
 function ConnectModal({ integration: i, onClose, onEnabled }: { integration: Integration | null; onClose: () => void; onEnabled: () => void }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const { t, tx } = useT()
   return (
     <Modal
       open={!!i}
       onClose={onClose}
-      title={i ? `Connect ${i.display_name}` : 'Connect'}
-      description={i?.description}
+      title={i ? t('int.connectTitle', { name: i.display_name }) : t('int.connect')}
+      description={i ? tx(`provider.${i.provider}.desc`, i.description) : undefined}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button
             variant="primary"
             loading={busy}
@@ -208,7 +206,7 @@ function ConnectModal({ integration: i, onClose, onEnabled }: { integration: Int
               setBusy(true)
               try {
                 await api.enableDemo(i.provider)
-                toast(`${i.display_name} is now serving demo data`)
+                toast(t('int.demoEnabled', { name: i.display_name }))
                 onEnabled()
               } catch (e) {
                 toast((e as Error).message, 'error')
@@ -217,7 +215,7 @@ function ConnectModal({ integration: i, onClose, onEnabled }: { integration: Int
               }
             }}
           >
-            Use demo data
+            {t('int.useDemo')}
           </Button>
         </>
       }
@@ -227,30 +225,28 @@ function ConnectModal({ integration: i, onClose, onEnabled }: { integration: Int
           <div className="flex gap-3 rounded-md border border-warn/25 bg-warn/5 p-3 text-muted">
             <Lock className="mt-px h-4 w-4 shrink-0 text-warn" aria-hidden />
             <p>
-              <span className="font-medium text-fg">Live connection coming later.</span> The {i.display_name} adapter is defined on the server
-              but its API client is not implemented yet, so no account can be linked. You can enable demo mode to explore how its data will
-              appear.
+              <span className="font-medium text-fg">{t('int.liveLater')}</span> {t('int.liveLaterBody', { name: i.display_name })}
             </p>
           </div>
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-fg">
-              <KeyRound className="h-3.5 w-3.5 text-subtle" aria-hidden /> What a live connection will need
+              <KeyRound className="h-3.5 w-3.5 text-subtle" aria-hidden /> {t('int.needs')}
             </h3>
             <ul className="divide-y divide-border rounded-md border border-border">
               {i.credential_fields.map((f) => (
                 <li key={f.key} className="flex items-start justify-between gap-4 px-3 py-2">
                   <span>
-                    <span className="block text-fg">{f.label}</span>
-                    <span className="block text-subtle">{f.help}</span>
+                    <span className="block text-fg">{tx(`cred.${f.key}`, f.label)}</span>
+                    <span className="block text-subtle">{tx(`cred.${f.key}.help`, f.help)}</span>
                   </span>
-                  {f.secret && <Badge tone="neutral">Secret</Badge>}
+                  {f.secret && <Badge tone="neutral">{t('common.secret')}</Badge>}
                 </li>
               ))}
             </ul>
           </div>
           <p className={clsx('flex gap-2 text-subtle')}>
             <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-pos" aria-hidden />
-            Secrets will only ever be sent to and stored by the DevPulse backend, never kept in the browser.
+            {t('int.secretsNote')}
           </p>
         </div>
       )}

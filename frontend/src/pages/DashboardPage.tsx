@@ -18,15 +18,11 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { ChangeCell, DataTable } from '@/components/ui/Table'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useAnalytics, useMoneyFormatters } from '@/hooks/useAnalytics'
+import { useT } from '@/i18n/I18nProvider'
 import { api } from '@/lib/api'
-import { formatPercent, formatRange } from '@/lib/format'
+import { formatNumber, formatPercent, formatRange } from '@/lib/format'
 import type { BreakdownItem } from '@/lib/types'
 
-const TOTAL_SERIES: SeriesDef[] = [
-  { key: 'gross', label: 'Gross revenue', slot: 0 },
-  { key: 'net', label: 'Net revenue', slot: 1 },
-]
-const SOURCE_SERIES: SeriesDef[] = SOURCE_ORDER.map((k) => ({ key: k, label: SOURCE_LABEL[k], slot: SOURCE_SLOT[k] }))
 
 export default function DashboardPage() {
   const { data, error, loading, fetching, reload } = useAnalytics(api.dashboard)
@@ -34,11 +30,17 @@ export default function DashboardPage() {
   const { money, moneyAxis, currency } = useMoneyFormatters()
   const theme = useChartTheme()
   const [mode, setMode] = useState<'total' | 'source'>('total')
+  const { t, tx } = useT()
+  const TOTAL_SERIES: SeriesDef[] = [
+    { key: 'gross', label: t('series.gross'), slot: 0 },
+    { key: 'net', label: t('series.net'), slot: 1 },
+  ]
+  const SOURCE_SERIES: SeriesDef[] = SOURCE_ORDER.map((k) => ({ key: k, label: tx(`source.${k}`, SOURCE_LABEL[k]), slot: SOURCE_SLOT[k] }))
 
   const header = (
     <PageHeader
-      title="Dashboard"
-      description={data ? `Performance for ${formatRange(data.period.start, data.period.end)}` : 'Revenue and growth across all your apps'}
+      title={t('dash.title')}
+      description={data ? t('dash.descPeriod', { range: formatRange(data.period.start, data.period.end) }) : t('dash.desc')}
       filters
       fetching={fetching && !loading}
     />
@@ -74,8 +76,8 @@ export default function DashboardPage() {
         <div className="grid gap-4 xl:grid-cols-3">
           <ChartCard
             className="xl:col-span-2"
-            title="Revenue"
-            description={mode === 'total' ? 'Gross vs. net after refunds and commissions' : 'Gross revenue by source'}
+            title={t('dash.revenue')}
+            description={mode === 'total' ? t('dash.revenueTotalDesc') : t('dash.revenueSourceDesc')}
             data={data?.series}
             series={mode === 'total' ? TOTAL_SERIES : SOURCE_SERIES}
             kind={mode === 'total' ? 'area' : 'stacked'}
@@ -85,10 +87,10 @@ export default function DashboardPage() {
             height={280}
             actions={
               <Segmented
-                label="Revenue chart mode"
+                label={t('dash.mode')}
                 options={[
-                  { value: 'total', label: 'Total' },
-                  { value: 'source', label: 'By source' },
+                  { value: 'total', label: t('dash.modeTotal') },
+                  { value: 'source', label: t('dash.modeSource') },
                 ]}
                 value={mode}
                 onChange={setMode}
@@ -96,7 +98,7 @@ export default function DashboardPage() {
             }
           />
           <Card>
-            <CardHeader title="Revenue sources" description="Share of gross revenue · change vs. previous period" />
+            <CardHeader title={t('dash.sources')} description={t('dash.sourcesDesc')} />
             <div className="px-4 pb-4 pt-4">
               {loading ? (
                 <SkeletonList />
@@ -104,12 +106,13 @@ export default function DashboardPage() {
                 <BarList
                   items={sources}
                   format={money}
+                  labelPrefix="source"
                   colorFor={(i) => theme.series[SOURCE_SLOT[i.key] ?? 0]}
                 />
               )}
             </div>
             <div className="border-t border-border px-4 pb-4 pt-3.5">
-              <h3 className="mb-3 text-[13px] font-medium">Gross to net</h3>
+              <h3 className="mb-3 text-[13px] font-medium">{t('dash.grossToNet')}</h3>
               {loading || !data ? <Skeleton className="h-32" /> : <Waterfall items={data.breakdowns.waterfall ?? []} format={money} />}
             </div>
           </Card>
@@ -117,7 +120,7 @@ export default function DashboardPage() {
 
         <div className="grid gap-4 xl:grid-cols-5">
           <Card className="xl:col-span-2">
-            <CardHeader title="Platform comparison" description="Gross revenue, this period vs. previous period" />
+            <CardHeader title={t('dash.platform')} description={t('dash.platformDesc')} />
             <div className="px-2 pb-4 pt-3">
               {loading ? <Skeleton className="mx-2 h-[240px]" /> : <PlatformComparison items={sources} format={money} axis={moneyAxis} />}
             </div>
@@ -127,11 +130,11 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader
-            title="Insights"
-            description="Deterministic observations from the selected period"
+            title={t('dash.insights')}
+            description={t('dash.insightsDesc')}
             actions={
               <Link to="/insights" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-                All insights <ArrowRight className="h-3 w-3" aria-hidden />
+                {t('dash.allInsights')} <ArrowRight className="h-3 w-3 rtl:rotate-180" aria-hidden />
               </Link>
             }
           />
@@ -143,7 +146,7 @@ export default function DashboardPage() {
             ) : insights.data?.insights.length ? (
               insights.data.insights.slice(0, 3).map((i) => <InsightCard key={i.id} insight={i} compact />)
             ) : (
-              <p className="text-xs text-subtle md:col-span-3">No notable changes in this period.</p>
+              <p className="text-xs text-subtle md:col-span-3">{t('dash.noInsights')}</p>
             )}
           </div>
         </Card>
@@ -167,26 +170,28 @@ function SkeletonList() {
 
 function PlatformComparison({ items, format, axis }: { items: BreakdownItem[]; format: (v: number) => string; axis: (v: number) => string }) {
   const theme = useChartTheme()
+  const { t, tx, lang } = useT()
+  const rtl = lang.dir === 'rtl'
   const rows = SOURCE_ORDER.map((k) => items.find((i) => i.key === k))
     .filter((i): i is BreakdownItem => !!i)
-    .map((i) => ({ name: i.label, current: i.value, previous: i.previous ?? 0 }))
-  if (!rows.length) return <p className="py-10 text-center text-xs text-subtle">No platform revenue in this period.</p>
+    .map((i) => ({ name: tx(`source.${i.key}`, i.label), current: i.value, previous: i.previous ?? 0 }))
+  if (!rows.length) return <p className="py-10 text-center text-xs text-subtle">{t('dash.noPlatform')}</p>
   return (
     <>
       <ul className="mb-2 flex gap-4 px-2 text-xs text-muted">
         <li className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm" style={{ background: theme.series[0] }} aria-hidden /> This period
+          <span className="h-2 w-2 rounded-sm" style={{ background: theme.series[0] }} aria-hidden /> {t('dash.thisPeriod')}
         </li>
         <li className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm" style={{ background: theme.axis }} aria-hidden /> Previous period
+          <span className="h-2 w-2 rounded-sm" style={{ background: theme.axis }} aria-hidden /> {t('dash.prevPeriod')}
         </li>
       </ul>
-      <div className="h-[240px]" role="img" aria-label="Bar chart comparing gross revenue per platform with the previous period. Values are listed in Revenue sources.">
+      <div className="h-[240px]" role="img" aria-label={t('dash.platformAria')}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke={theme.grid} />
-            <XAxis dataKey="name" tick={{ fill: theme.axis, fontSize: 11 }} tickLine={false} axisLine={{ stroke: theme.grid }} />
-            <YAxis tickFormatter={axis} tick={{ fill: theme.axis, fontSize: 11 }} tickLine={false} axisLine={false} width={56} />
+            <XAxis dataKey="name" reversed={rtl} tick={{ fill: theme.axis, fontSize: 11 }} tickLine={false} axisLine={{ stroke: theme.grid }} />
+            <YAxis tickFormatter={axis} orientation={rtl ? 'right' : 'left'} tick={{ fill: theme.axis, fontSize: 11 }} tickLine={false} axisLine={false} width={56} />
             <Tooltip
               cursor={{ fill: theme.grid, opacity: 0.6 }}
               isAnimationActive={false}
@@ -196,7 +201,7 @@ function PlatformComparison({ items, format, axis }: { items: BreakdownItem[]; f
                     <div className="mb-1 font-medium">{label}</div>
                     {payload.map((p) => (
                       <div key={String(p.dataKey)} className="flex justify-between gap-6 text-muted">
-                        <span>{p.dataKey === 'current' ? 'This period' : 'Previous period'}</span>
+                        <span>{p.dataKey === 'current' ? t('dash.thisPeriod') : t('dash.prevPeriod')}</span>
                         <span className="tabular font-medium text-fg">{format(Number(p.value))}</span>
                       </div>
                     ))}
@@ -217,15 +222,16 @@ function TopApps({ items, loading }: { items: BreakdownItem[] | undefined; loadi
   const { apps } = useWorkspace()
   const { money } = useMoneyFormatters()
   const navigate = useNavigate()
+  const { t } = useT()
   const byId = new Map(apps?.map((a) => [String(a.id), a]))
   return (
     <Card className="xl:col-span-3">
       <CardHeader
-        title="Top applications"
-        description="Ranked by gross revenue in the selected period"
+        title={t('dash.topApps')}
+        description={t('dash.topAppsDesc')}
         actions={
           <Link to="/applications" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-            Manage <ArrowRight className="h-3 w-3" aria-hidden />
+            {t('common.manage')} <ArrowRight className="h-3 w-3 rtl:rotate-180" aria-hidden />
           </Link>
         }
       />
@@ -237,17 +243,17 @@ function TopApps({ items, loading }: { items: BreakdownItem[] | undefined; loadi
             ))}
           </div>
         ) : !items.length ? (
-          <p className="p-8 text-center text-xs text-subtle">No application revenue in this period.</p>
+          <p className="p-8 text-center text-xs text-subtle">{t('dash.noAppRevenue')}</p>
         ) : (
           <DataTable
-            caption="Top applications by revenue"
+            caption={t('dash.topApps')}
             rows={items}
             rowKey={(r) => r.key}
             onRowClick={(r) => navigate(`/applications/${r.key}`)}
             columns={[
               {
                 key: 'name',
-                header: 'Application',
+                header: t('col.application'),
                 cell: (r) => {
                   const app = byId.get(r.key)
                   return (
@@ -260,19 +266,19 @@ function TopApps({ items, loading }: { items: BreakdownItem[] | undefined; loadi
                   )
                 },
               },
-              { key: 'gross', header: 'Gross', align: 'right', cell: (r) => money(r.value) },
-              { key: 'net', header: 'Net', align: 'right', hideBelow: 'sm', cell: (r) => money(Number(r.extra.net ?? 0)) },
-              { key: 'share', header: 'Share', align: 'right', hideBelow: 'md', cell: (r) => <span className="text-muted">{formatPercent(r.share)}</span> },
+              { key: 'gross', header: t('col.gross'), align: 'right', cell: (r) => money(r.value) },
+              { key: 'net', header: t('col.net'), align: 'right', hideBelow: 'sm', cell: (r) => money(Number(r.extra.net ?? 0)) },
+              { key: 'share', header: t('col.share'), align: 'right', hideBelow: 'md', cell: (r) => <span className="text-muted">{formatPercent(r.share)}</span> },
               {
                 key: 'subs',
-                header: 'Active subs',
+                header: t('col.activeSubs'),
                 align: 'right',
                 hideBelow: 'lg',
-                cell: (r) => <span className="text-muted">{Number(r.extra.active_subscriptions ?? 0).toLocaleString('en-US')}</span>,
+                cell: (r) => <span className="text-muted">{formatNumber(Number(r.extra.active_subscriptions ?? 0))}</span>,
               },
               {
                 key: 'change',
-                header: 'Change',
+                header: t('col.change'),
                 align: 'right',
                 cell: (r) => <ChangeCell value={r.previous ? (r.value - r.previous) / r.previous : null} />,
               },

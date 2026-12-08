@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '@/i18n/I18nProvider'
 import { IconButton } from './Button'
 
 interface ModalProps {
@@ -17,6 +18,7 @@ const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }
 
 /** Accessible dialog: focus moves in on open, Escape closes, Tab is trapped, focus returns on close. */
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
+  const { t } = useT()
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descId = useId()
@@ -81,7 +83,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
               </p>
             )}
           </div>
-          <IconButton label="Close dialog" onClick={onClose} className="-mr-2 -mt-1">
+          <IconButton label={t('common.close')} onClick={onClose} className="-me-2 -mt-1">
             <X className="h-4 w-4" />
           </IconButton>
         </div>
