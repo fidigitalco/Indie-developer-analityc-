@@ -11,13 +11,14 @@ docker compose up -d --build
 
 Open `http://<server>:8000`. Data (SQLite) is stored in the `devpulse-data` volume and survives restarts and redeploys.
 
-## Coolify / Dokploy (e.g. a `*.sslip.io` domain)
+## Coolify / Dokploy
 
 1. Create a new application from the GitHub repository `fidigitalco/Indie-developer-analityc-`
    and select the branch you want to deploy.
 2. Build pack: **Dockerfile** (path `Dockerfile`, context `/`). Alternatively choose **Docker Compose** and use
    `docker-compose.yml`.
-3. Port: **8000**. Set your domain (for example `https://fidigital.<ip>.sslip.io`); the platform's proxy adds HTTPS.
+3. Port: **8000**. Give it its own domain or subdomain (for example `devpulse.example.com`), never the domain of
+   another site on the same server; the platform's proxy adds HTTPS.
 4. Add a persistent volume mounted at **`/data`** (Compose already declares one).
 5. Health check path: `/api/health`. Deploy.
 
