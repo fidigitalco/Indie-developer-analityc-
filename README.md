@@ -20,7 +20,18 @@ Console, AdMob, RevenueCat and Stripe into one place.
 The frontend calls the FastAPI backend over REST (`/api/*`). All business logic (metric
 calculations, de-duplication, insights) lives in the backend; the frontend only presents data.
 
-## Getting started
+## Quick start (one click)
+
+Requirements: [Python 3.11+](https://www.python.org/downloads/) and [Node.js 20+ (LTS)](https://nodejs.org/).
+
+- **Windows:** double-click `start.bat`
+- **macOS / Linux:** run `./start.sh`
+
+The first run installs everything (a few minutes). After that the app opens in your
+browser at http://localhost:5173 with sample data for four demo apps. On Windows a second
+window titled "DevPulse API" runs the backend. Keep both windows open while you use the app.
+
+## Getting started (manual)
 
 Requirements: Python 3.11+ and Node.js 20+.
 
