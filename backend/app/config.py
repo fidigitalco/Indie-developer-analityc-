@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     seed_demo_data: bool = True
     insights_provider: str = "rules"
+    # Optional: folder with the built frontend (frontend/dist). When set, the API also serves the web app,
+    # so a single container/port hosts everything (used by the Docker image).
+    static_dir: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

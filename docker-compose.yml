@@ -1,0 +1,15 @@
+# Production-style run (also usable by Coolify / Dokploy "Docker Compose" deployments).
+#   docker compose up -d --build   →  http://localhost:8000
+services:
+  devpulse:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      SEED_DEMO_DATA: "true"
+    volumes:
+      - devpulse-data:/data
+
+volumes:
+  devpulse-data:

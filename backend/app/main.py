@@ -1,8 +1,11 @@
 import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, select, text
 
 from app.api import analytics, applications, integrations, settings
@@ -80,7 +83,27 @@ def create_app() -> FastAPI:
     )
     for r in (settings.router, applications.router, integrations.router, analytics.router):
         app.include_router(r)
+    if cfg.static_dir:
+        _mount_frontend(app, Path(cfg.static_dir))
     return app
+
+
+def _mount_frontend(app: FastAPI, root: Path) -> None:
+    """Serve the built single-page app; unknown non-API paths fall back to index.html."""
+    root = root.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        raise RuntimeError(f"STATIC_DIR {root} has no index.html; build the frontend first")
+    app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(status_code=404)
+        file = (root / path).resolve()
+        if path and file.is_file() and file.is_relative_to(root):
+            return FileResponse(file)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

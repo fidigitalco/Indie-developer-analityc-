@@ -31,6 +31,11 @@ The first run installs everything (a few minutes). After that the app opens in y
 browser at http://localhost:5173 with sample data for four demo apps. On Windows a second
 window titled "DevPulse API" runs the backend. Keep both windows open while you use the app.
 
+## Deploy with Docker
+
+`docker compose up -d --build` runs the web app and API in one container on port 8000.
+See [docs/DEPLOY.md](docs/DEPLOY.md) for Coolify / Dokploy and environment variables.
+
 ## Getting started (manual)
 
 Requirements: Python 3.11+ and Node.js 20+.
