@@ -1,4 +1,4 @@
-"""Command line jobs: ``python -m app.cli sync|fx|digest|run|diagnose``.
+"""Command line jobs: ``python -m app.cli sync|fx|digest|run|diagnose|copy-db``.
 
 Use these from cron when the in-process scheduler is disabled (SCHEDULER_ENABLED=false).
 """
@@ -15,14 +15,26 @@ from app.models import Integration, Workspace
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
-    parser.add_argument("command", choices=["sync", "fx", "digest", "run", "diagnose"])
+    parser.add_argument("command", choices=["sync", "fx", "digest", "run", "diagnose", "copy-db"])
     parser.add_argument("provider", nargs="?", help="for diagnose: e.g. admob, google_play_console")
     parser.add_argument("--days", type=int, default=14, help="for diagnose: days to fetch")
     parser.add_argument(
         "--all", action="store_true", help="sync every connected integration, not only due ones"
     )
     parser.add_argument("--workspace", type=int, help="for diagnose: only this workspace id")
+    parser.add_argument(
+        "--from", dest="source", help="for copy-db: source DATABASE_URL (copied into DATABASE_URL)"
+    )
     args = parser.parse_args()
+    if args.command == "copy-db":
+        from app.copydb import copy_database
+        from app.db import engine
+
+        if not args.source:
+            parser.error("copy-db needs --from <source database url>")
+        for table, count in copy_database(args.source, engine).items():
+            print(f"{table}: {count}")
+        return
     init_db()
     with SessionLocal() as db:
         if args.command == "diagnose":

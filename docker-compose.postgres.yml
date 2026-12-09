@@ -1,0 +1,29 @@
+# Optional: run DevPulse on PostgreSQL instead of the SQLite file on the data volume.
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+# Set POSTGRES_PASSWORD (e.g. in .env next to this file). Moving existing SQLite data across is
+# described in docs/DEPLOY.md ("PostgreSQL").
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: devpulse
+      POSTGRES_DB: devpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - devpulse-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U devpulse -d devpulse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  devpulse:
+    environment:
+      DATABASE_URL: postgresql+psycopg://devpulse:${POSTGRES_PASSWORD}@postgres:5432/devpulse
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  devpulse-pg:

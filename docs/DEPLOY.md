@@ -11,6 +11,28 @@ docker compose up -d --build
 
 Open `http://<server>:8000`. Data (SQLite) is stored in the `devpulse-data` volume and survives restarts and redeploys.
 
+## PostgreSQL
+
+SQLite on the data volume is fine for one person. For more users, or to use your host's managed
+database backups, run on PostgreSQL. The overlay file adds a `postgres` service and points the app at it:
+
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+```
+
+Migrations run at startup on either database. To bring an existing SQLite installation across
+(the target must not have any accounts yet, so do this before signing up on the new database):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml run --rm devpulse \
+  python -m app.cli copy-db --from sqlite:////data/devpulse.db
+```
+
+The command migrates both databases to the same version, copies every table and prints the row
+counts. Keep the `devpulse-data` volume afterwards: it still holds `secret.key`, which decrypts the
+stored credentials (unless you set `DEVPULSE_SECRET_KEY`).
+
 ## Coolify / Dokploy
 
 1. Create a new application from the GitHub repository `fidigitalco/Indie-developer-analityc-`
@@ -26,7 +48,7 @@ Open `http://<server>:8000`. Data (SQLite) is stored in the `devpulse-data` volu
 
 | Variable | Default in image | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:////data/devpulse.db` | Use `postgresql+psycopg://user:pass@host:5432/db` for PostgreSQL (add the driver to `requirements.txt`). |
+| `DATABASE_URL` | `sqlite:////data/devpulse.db` | Use `postgresql+psycopg://user:pass@host:5432/db` for PostgreSQL (driver included). See "PostgreSQL" below. |
 | `SEED_DEMO_DATA` | `true` | Fills a new workspace with clearly labelled demo data. Set `false` for an empty workspace. |
 | `STATIC_DIR` | `/app/static` | Folder with the built frontend. Leave empty to run the API only. |
 | `CORS_ORIGINS` | empty | Only needed if the frontend is hosted on a different origin. |

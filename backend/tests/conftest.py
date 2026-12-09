@@ -1,11 +1,21 @@
 import os
 import tempfile
+import uuid
 from collections.abc import Callable, Iterator
 
 import pytest
 
 _tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)  # noqa: SIM115
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp.name}"
+# TEST_DATABASE_URL runs the whole suite against that database (e.g. PostgreSQL); its schema is
+# wiped first. Without it, a throwaway SQLite file is used.
+_test_db = os.environ.get("TEST_DATABASE_URL")
+if _test_db:
+    from sqlalchemy import create_engine, text
+
+    with create_engine(_test_db).begin() as _conn:
+        _conn.execute(text("DROP SCHEMA public CASCADE"))
+        _conn.execute(text("CREATE SCHEMA public"))
+os.environ["DATABASE_URL"] = _test_db or f"sqlite:///{_tmp.name}"
 os.environ["SEED_DEMO_DATA"] = "true"
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["ALLOW_REGISTRATION"] = "true"
@@ -68,13 +78,13 @@ def client() -> Iterator[TestClient]:
 def make_user() -> Iterator[Callable[[str], TestClient]]:
     """Factory: register a new user (with their own demo workspace) and return a signed-in client."""
     clients: list[TestClient] = []
-    counter = iter(range(1, 10_000))
 
     def _make(name: str = "User") -> TestClient:
         c = TestClient(app)
         c.__enter__()
         clients.append(c)
-        register(c, name, f"{name.lower().replace(' ', '.')}.{next(counter)}.{id(c)}@example.com")
+        # A random suffix: id(c) is reused once an earlier test's client is garbage-collected.
+        register(c, name, f"{name.lower().replace(' ', '.')}.{uuid.uuid4().hex[:12]}@example.com")
         return c
 
     yield _make
