@@ -435,6 +435,34 @@ def test_admob_connect_uses_refresh_token(client, http):
     client.post("/api/integrations/admob/disconnect")
 
 
+def test_diagnose_reports_requests_without_secrets(client, http):
+    from app.diagnose import diagnose
+    from app.models import Integration
+
+    secret = "1//refresh-SECRET"
+    http.handler = staticmethod(
+        lambda req: httpx.Response(200, json={"access_token": "ya29.tok"})
+        if req.url.host == "oauth2.googleapis.com"
+        else httpx.Response(200, json={"name": "accounts/pub-9"})
+    )
+    creds = {"publisher_id": "pub-9", "client_id": "cid", "client_secret": "cs-SECRET", "refresh_token": secret}
+    assert client.post("/api/integrations/admob/connect", json={"credentials": creds}).status_code == 200
+
+    http.handler = staticmethod(
+        lambda req: httpx.Response(200, json={"access_token": "ya29.tok"})
+        if req.url.host == "oauth2.googleapis.com"
+        else httpx.Response(403, json={"error": {"message": "PERMISSION_DENIED: AdMob API has not been used"}})
+    )
+    with SessionLocal() as db:
+        integ = db.scalar(select(Integration).where(Integration.provider == "admob"))
+        out = diagnose(integ)
+    assert "POST oauth2.googleapis.com/token -> 200" in out
+    assert "GET admob.googleapis.com/v1/accounts/pub-9 -> 403" in out
+    assert "PERMISSION_DENIED" in out and "FAILED during validate" in out
+    assert "SECRET" not in out and "ya29" not in out
+    client.post("/api/integrations/admob/disconnect")
+
+
 # ------------------------------------------------------------------------- FX
 ECB = b"""<?xml version="1.0" encoding="UTF-8"?>
 <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">

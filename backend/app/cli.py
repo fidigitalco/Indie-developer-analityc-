@@ -1,4 +1,4 @@
-"""Command line jobs: ``python -m app.cli sync|fx|digest|run``.
+"""Command line jobs: ``python -m app.cli sync|fx|digest|run|diagnose``.
 
 Use these from cron when the in-process scheduler is disabled (SCHEDULER_ENABLED=false).
 """
@@ -15,14 +15,25 @@ from app.models import Integration, Workspace
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
-    parser.add_argument("command", choices=["sync", "fx", "digest", "run"])
+    parser.add_argument("command", choices=["sync", "fx", "digest", "run", "diagnose"])
+    parser.add_argument("provider", nargs="?", help="for diagnose: e.g. admob, google_play_console")
+    parser.add_argument("--days", type=int, default=14, help="for diagnose: days to fetch")
     parser.add_argument(
         "--all", action="store_true", help="sync every connected integration, not only due ones"
     )
     args = parser.parse_args()
     init_db()
     with SessionLocal() as db:
-        if args.command == "run":
+        if args.command == "diagnose":
+            from app.diagnose import diagnose
+
+            rows = db.scalars(select(Integration).where(Integration.credential.has())).all()
+            rows = [i for i in rows if not args.provider or i.provider == args.provider]
+            if not rows:
+                print("No connected integration with stored credentials.")
+            for i in rows:
+                print(diagnose(i, args.days), end="\n\n")
+        elif args.command == "run":
             from app.scheduler import run_jobs_once
 
             print(json.dumps(run_jobs_once(), default=str))

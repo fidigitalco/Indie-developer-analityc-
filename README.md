@@ -175,7 +175,9 @@ docs/
 The first sync backfills `INITIAL_BACKFILL_DAYS` (90); later syncs re-read the last three days.
 `python -m app.cli sync --all` syncs from the command line. The adapters are tested against
 mocked API responses (`backend/tests/test_live.py`); check the first sync result after
-connecting a real account.
+connecting a real account. Step-by-step key setup for each provider is in
+[docs/CONNECT.md](docs/CONNECT.md); `python -m app.cli diagnose <provider>` is a dry run that
+prints the requests, HTTP statuses and report columns (no secrets, nothing written).
 
 ## Known limitations
 
