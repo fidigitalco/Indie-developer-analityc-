@@ -1,9 +1,9 @@
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
-from app.api.deps import DB, WS, get_user
+from app.api.deps import DB, WS, CurrentUser, OwnerMembership
 from app.config import get_settings
 from app.currency import CURRENCIES, is_supported
 from app.demo.seed import _create_demo_apps, refresh_demo_metrics
@@ -35,18 +35,22 @@ def health():
 
 
 @router.get("/settings", response_model=SettingsOut)
-def read_settings(db: DB, ws: WS):
-    return _settings(get_user(db, ws), ws)
+def read_settings(user: CurrentUser, ws: WS):
+    return _settings(user, ws)
 
 
 @router.patch("/me", response_model=UserOut)
-def update_me(db: DB, ws: WS, body: UserUpdate):
-    user = get_user(db, ws)
+def update_me(db: DB, user: CurrentUser, body: UserUpdate):
     data = body.model_dump(exclude_unset=True)
     if "name" in data:
         data["name"] = data["name"].strip()
         if not data["name"]:
             raise HTTPException(422, "Name must not be blank")
+    if "email" in data:
+        data["email"] = data["email"].strip().lower()
+        taken = db.scalar(select(User.id).where(func.lower(User.email) == data["email"], User.id != user.id))
+        if taken:
+            raise HTTPException(409, "An account with this email already exists.")
     for k, v in data.items():
         setattr(user, k, v)
     db.commit()
@@ -103,8 +107,12 @@ def mark_all_read(db: DB, ws: WS):
 
 # ---------------------------------------------------------------- demo data
 @router.post("/demo/reset", status_code=204)
-def reset_demo(db: DB, ws: WS):
-    """Restore the workspace to its initial demo state (apps, integrations, notifications, metrics)."""
+def reset_demo(db: DB, owner: OwnerMembership):
+    """Restore the workspace to its initial demo state (apps, integrations, notifications, metrics).
+
+    Owner only: this deletes every application in the workspace, including user-created ones.
+    """
+    ws = owner.workspace
     db.execute(delete(Application).where(Application.workspace_id == ws.id))
     db.execute(delete(Notification).where(Notification.workspace_id == ws.id))
     db.execute(
@@ -118,8 +126,9 @@ def reset_demo(db: DB, ws: WS):
 
 
 @router.post("/demo/clear", status_code=204)
-def clear_demo(db: DB, ws: WS):
-    """Remove all demo applications and data and disconnect demo integrations."""
+def clear_demo(db: DB, owner: OwnerMembership):
+    """Remove all demo applications and data and disconnect demo integrations. Owner only."""
+    ws = owner.workspace
     db.execute(delete(Application).where(Application.workspace_id == ws.id, Application.is_demo.is_(True)))
     db.execute(
         update(Integration)

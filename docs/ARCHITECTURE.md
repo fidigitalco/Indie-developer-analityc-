@@ -20,7 +20,7 @@ React (Vite)  ──REST /api──▶  FastAPI routers ──▶ services (anal
 
 ## Data model
 
-`users`, `workspaces`, `applications`, `integrations`, `sync_runs`, `revenue_records`,
+`users`, `workspaces`, `workspace_members`, `sessions`, `applications`, `integrations`, `sync_runs`, `revenue_records`,
 `subscription_snapshots`, `ad_metrics`, `daily_analytics` and `notifications`. Metric tables
 cascade-delete with their application. See `backend/app/models.py`.
 
@@ -52,5 +52,6 @@ items. Register the provider in `app/insights/__init__.py` and select it with
 | Matching transactions across providers | Canonical store transaction IDs; RevenueCat exposes `store_transaction_id`. Needs per-provider mapping tests |
 | Multi-currency and proceeds vs. sales | Currency registry exists. Add FX rates at ingestion and store original and reporting amounts |
 | Analytics computed in Python per request | Fine for MVP volumes. Move to SQL aggregates or materialized daily rollups as data grows |
-| No auth or multi-tenant isolation | Every query is already scoped by `workspace_id`. Add auth and derive the workspace from the session |
-| Schema evolution | Introduce Alembic before the first production deploy |
+| Workspace isolation | Done: sessions and `workspace_members` decide the workspace in `app/api/deps.py`; `tests/test_isolation.py` and `tests/test_protection.py` guard it. Team invitations remain |
+| Schema evolution | Done: Alembic migrations in `backend/migrations`, applied on startup |
+| Sign-in throttling is per process | Move the counters to a shared store (e.g. Redis) before running several API workers |

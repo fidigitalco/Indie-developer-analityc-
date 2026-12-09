@@ -98,7 +98,11 @@ def delete_application(db: DB, ws: WS, app_id: int):
 
 
 def _ensure_unique_name(db, ws_id: int, name: str, exclude_id: int | None = None) -> None:
-    stmt = select(Application.id).where(Application.workspace_id == ws_id, Application.name.ilike(name))
+    # Escape LIKE wildcards so a name such as "100%" only matches itself (case-insensitively).
+    pattern = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    stmt = select(Application.id).where(
+        Application.workspace_id == ws_id, Application.name.ilike(pattern, escape="\\")
+    )
     if exclude_id:
         stmt = stmt.where(Application.id != exclude_id)
     if db.scalar(stmt):

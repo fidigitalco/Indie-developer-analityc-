@@ -493,8 +493,7 @@ const pt: Messages = {
   'set.n.product_updates.desc': 'Novos recursos e integrações.',
   'set.auth': 'Autenticação',
   'set.authDesc': 'Login, senha e membros da equipe.',
-  'set.authBody': 'Este MVP funciona como um único espaço de trabalho local sem autenticação. Contas de usuário e convites para a equipe estão planejados para a próxima etapa.',
-  'set.singleUser': 'Usuário único',
+  'set.authBody': 'Você entrou como {email}. Convites para equipes estão planejados para uma etapa posterior.',
   'set.demoData': 'Dados de demonstração',
   'set.demoDataDesc': 'Controle os dados de exemplo gerados para explorar o DevPulse.',
   'set.reset': 'Redefinir espaço de demonstração',
@@ -511,6 +510,26 @@ const pt: Messages = {
   'set.removeBody': 'Os aplicativos de demonstração e seus registros são excluídos, e as integrações de demonstração são desconectadas. Você pode restaurá-los com Redefinir.',
   'set.removeConfirm': 'Remover dados de demonstração',
   'set.removeDone': 'Dados de demonstração removidos',
+
+  // Authentication
+  'auth.signIn': 'Entrar',
+  'auth.signInTitle': 'Entre no DevPulse',
+  'auth.signInSubtitle': 'Bem-vindo de volta. Informe seu e-mail e sua senha.',
+  'auth.register': 'Criar conta',
+  'auth.registerTitle': 'Crie sua conta no DevPulse',
+  'auth.registerSubtitle': 'Seu espaço de trabalho começa com dados de demonstração para você explorar todas as telas.',
+  'auth.name': 'Nome',
+  'auth.email': 'E-mail',
+  'auth.password': 'Senha',
+  'auth.passwordHint': 'Pelo menos {min} caracteres.',
+  'auth.noAccount': 'Ainda não tem conta?',
+  'auth.haveAccount': 'Já tem uma conta?',
+  'auth.signOut': 'Sair',
+  'auth.invalid': 'E-mail ou senha inválidos.',
+  'auth.emailTaken': 'Já existe uma conta com este e-mail.',
+  'auth.tooMany': 'Muitas tentativas sem sucesso. Tente novamente em alguns minutos.',
+  'auth.registrationClosed': 'Novos cadastros estão fechados.',
+  'auth.ownerOnly': 'Somente o proprietário do espaço de trabalho pode fazer isso.',
 }
 
 export default pt

@@ -493,8 +493,7 @@ const id: Messages = {
   'set.n.product_updates.desc': 'Fitur dan integrasi baru.',
   'set.auth': 'Autentikasi',
   'set.authDesc': 'Login, kata sandi, dan anggota tim.',
-  'set.authBody': 'MVP ini berjalan sebagai satu ruang kerja lokal tanpa autentikasi. Akun pengguna dan undangan tim direncanakan untuk tahap berikutnya.',
-  'set.singleUser': 'Pengguna tunggal',
+  'set.authBody': 'Masuk sebagai {email}. Undangan tim direncanakan untuk tahap berikutnya.',
   'set.demoData': 'Data demo',
   'set.demoDataDesc': 'Kelola data contoh yang dibuat untuk menjelajahi DevPulse.',
   'set.reset': 'Reset ruang kerja demo',
@@ -511,6 +510,26 @@ const id: Messages = {
   'set.removeBody': 'Aplikasi demo beserta catatannya akan dihapus dan integrasi demo akan diputuskan. Anda dapat memulihkannya dengan Reset.',
   'set.removeConfirm': 'Hapus data demo',
   'set.removeDone': 'Data demo dihapus',
+
+  // Authentication
+  'auth.signIn': 'Masuk',
+  'auth.signInTitle': 'Masuk ke DevPulse',
+  'auth.signInSubtitle': 'Selamat datang kembali. Masukkan email dan kata sandi Anda.',
+  'auth.register': 'Buat akun',
+  'auth.registerTitle': 'Buat akun DevPulse Anda',
+  'auth.registerSubtitle': 'Ruang kerja Anda dimulai dengan data demo agar Anda bisa menjelajahi setiap layar.',
+  'auth.name': 'Nama',
+  'auth.email': 'Email',
+  'auth.password': 'Kata sandi',
+  'auth.passwordHint': 'Minimal {min} karakter.',
+  'auth.noAccount': 'Belum punya akun?',
+  'auth.haveAccount': 'Sudah punya akun?',
+  'auth.signOut': 'Keluar',
+  'auth.invalid': 'Email atau kata sandi salah.',
+  'auth.emailTaken': 'Akun dengan email ini sudah ada.',
+  'auth.tooMany': 'Terlalu banyak percobaan gagal. Coba lagi dalam beberapa menit.',
+  'auth.registrationClosed': 'Pendaftaran baru ditutup.',
+  'auth.ownerOnly': 'Hanya pemilik ruang kerja yang dapat melakukan ini.',
 }
 
 export default id

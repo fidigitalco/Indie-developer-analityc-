@@ -505,9 +505,7 @@ const it: Messages = {
   'set.n.product_updates.desc': 'Nuove funzionalità e integrazioni.',
   'set.auth': 'Autenticazione',
   'set.authDesc': 'Accesso, password e membri del team.',
-  'set.authBody':
-    "Questo MVP funziona come un unico workspace locale senza autenticazione. Account utente e inviti al team sono previsti nella prossima fase.",
-  'set.singleUser': 'Utente singolo',
+  'set.authBody': 'Accesso effettuato come {email}. Gli inviti al team sono previsti in una fase successiva.',
   'set.demoData': 'Dati demo',
   'set.demoDataDesc': 'Gestisci i dati di esempio generati per esplorare DevPulse.',
   'set.reset': 'Reimposta workspace demo',
@@ -526,6 +524,26 @@ const it: Messages = {
     'Le applicazioni demo e i relativi dati vengono eliminati e le integrazioni demo disconnesse. Puoi ripristinarle con Reimposta.',
   'set.removeConfirm': 'Rimuovi dati demo',
   'set.removeDone': 'Dati demo rimossi',
+
+  // Authentication
+  'auth.signIn': 'Accedi',
+  'auth.signInTitle': 'Accedi a DevPulse',
+  'auth.signInSubtitle': 'Bentornato. Inserisci email e password.',
+  'auth.register': 'Crea account',
+  'auth.registerTitle': 'Crea il tuo account DevPulse',
+  'auth.registerSubtitle': 'Il tuo spazio di lavoro parte con dati demo, così puoi esplorare ogni schermata.',
+  'auth.name': 'Nome',
+  'auth.email': 'Email',
+  'auth.password': 'Password',
+  'auth.passwordHint': 'Almeno {min} caratteri.',
+  'auth.noAccount': 'Non hai ancora un account?',
+  'auth.haveAccount': 'Hai già un account?',
+  'auth.signOut': 'Esci',
+  'auth.invalid': 'Email o password non validi.',
+  'auth.emailTaken': 'Esiste già un account con questa email.',
+  'auth.tooMany': 'Troppi tentativi non riusciti. Riprova tra qualche minuto.',
+  'auth.registrationClosed': 'Le nuove registrazioni sono chiuse.',
+  'auth.ownerOnly': 'Solo il proprietario dello spazio di lavoro può farlo.',
 }
 
 export default it

@@ -493,8 +493,7 @@ const fr: Messages = {
   'set.n.product_updates.desc': 'Nouvelles fonctionnalités et intégrations.',
   'set.auth': 'Authentification',
   'set.authDesc': "Connexion, mot de passe et membres de l'équipe.",
-  'set.authBody': "Ce MVP fonctionne comme un espace de travail local unique, sans authentification. Les comptes utilisateur et les invitations d'équipe sont prévus pour la prochaine étape.",
-  'set.singleUser': 'Utilisateur unique',
+  'set.authBody': 'Connecté en tant que {email}. Les invitations d’équipe sont prévues pour une étape ultérieure.',
   'set.demoData': 'Données de démo',
   'set.demoDataDesc': "Gérez les données d'exemple générées pour explorer DevPulse.",
   'set.reset': "Réinitialiser l'espace de démo",
@@ -511,6 +510,26 @@ const fr: Messages = {
   'set.removeBody': 'Les applications de démo et leurs enregistrements sont supprimés, et les intégrations de démo sont déconnectées. Vous pouvez les restaurer avec Réinitialiser.',
   'set.removeConfirm': 'Supprimer les données de démo',
   'set.removeDone': 'Données de démo supprimées',
+
+  // Authentication
+  'auth.signIn': 'Se connecter',
+  'auth.signInTitle': 'Connexion à DevPulse',
+  'auth.signInSubtitle': 'Bon retour. Saisissez votre e-mail et votre mot de passe.',
+  'auth.register': 'Créer un compte',
+  'auth.registerTitle': 'Créez votre compte DevPulse',
+  'auth.registerSubtitle': 'Votre espace de travail démarre avec des données de démonstration pour explorer chaque écran.',
+  'auth.name': 'Nom',
+  'auth.email': 'E-mail',
+  'auth.password': 'Mot de passe',
+  'auth.passwordHint': 'Au moins {min} caractères.',
+  'auth.noAccount': 'Pas encore de compte ?',
+  'auth.haveAccount': 'Vous avez déjà un compte ?',
+  'auth.signOut': 'Se déconnecter',
+  'auth.invalid': 'E-mail ou mot de passe incorrect.',
+  'auth.emailTaken': 'Un compte existe déjà avec cet e-mail.',
+  'auth.tooMany': 'Trop de tentatives échouées. Réessayez dans quelques minutes.',
+  'auth.registrationClosed': 'Les nouvelles inscriptions sont fermées.',
+  'auth.ownerOnly': 'Seul le propriétaire de l’espace de travail peut faire cela.',
 }
 
 export default fr

@@ -493,8 +493,7 @@ const kk: Messages = {
   'set.n.product_updates.desc': 'Жаңа мүмкіндіктер мен интеграциялар.',
   'set.auth': 'Аутентификация',
   'set.authDesc': 'Кіру, құпиясөз және команда мүшелері.',
-  'set.authBody': 'Бұл MVP аутентификациясыз жалғыз жергілікті жұмыс кеңістігі ретінде жұмыс істейді. Пайдаланушы аккаунттары мен командаға шақырулар келесі кезеңге жоспарланған.',
-  'set.singleUser': 'Бір пайдаланушы',
+  'set.authBody': 'Сіз {email} ретінде кірдіңіз. Командаға шақыру келесі кезеңге жоспарланған.',
   'set.demoData': 'Демо деректер',
   'set.demoDataDesc': 'DevPulse-пен танысуға арналған генерацияланған үлгі деректерді басқарыңыз.',
   'set.reset': 'Демо кеңістікті қалпына келтіру',
@@ -511,6 +510,26 @@ const kk: Messages = {
   'set.removeBody': 'Демо қолданбалар мен олардың жазбалары жойылады, демо интеграциялар ажыратылады. Оларды «Қалпына келтіру» арқылы қайтаруға болады.',
   'set.removeConfirm': 'Демо деректерді жою',
   'set.removeDone': 'Демо деректер жойылды',
+
+  // Authentication
+  'auth.signIn': 'Кіру',
+  'auth.signInTitle': 'DevPulse-ке кіру',
+  'auth.signInSubtitle': 'Қайта қош келдіңіз. Email мен құпиясөзді енгізіңіз.',
+  'auth.register': 'Аккаунт ашу',
+  'auth.registerTitle': 'DevPulse аккаунтын ашыңыз',
+  'auth.registerSubtitle': 'Жұмыс кеңістігі барлық экрандарды көру үшін демо деректермен басталады.',
+  'auth.name': 'Аты',
+  'auth.email': 'Email',
+  'auth.password': 'Құпиясөз',
+  'auth.passwordHint': 'Кемінде {min} таңба.',
+  'auth.noAccount': 'Аккаунтыңыз әлі жоқ па?',
+  'auth.haveAccount': 'Аккаунтыңыз бар ма?',
+  'auth.signOut': 'Шығу',
+  'auth.invalid': 'Email немесе құпиясөз қате.',
+  'auth.emailTaken': 'Бұл email-мен аккаунт бар.',
+  'auth.tooMany': 'Сәтсіз әрекеттер тым көп. Бірнеше минуттан кейін қайталаңыз.',
+  'auth.registrationClosed': 'Жаңа тіркелу жабық.',
+  'auth.ownerOnly': 'Мұны тек жұмыс кеңістігінің иесі жасай алады.',
 }
 
 export default kk

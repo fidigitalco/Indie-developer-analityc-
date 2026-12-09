@@ -1,19 +1,19 @@
 import { clsx } from 'clsx'
-import { Bell, Building2, Languages, Monitor, Moon, Palette, RotateCcw, Sun, Trash2, User as UserIcon, UserCog } from 'lucide-react'
+import { Bell, Building2, Languages, LogOut, Monitor, Moon, Palette, RotateCcw, Sun, Trash2, User as UserIcon, UserCog } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Field, Input, Select, Toggle } from '@/components/ui/Field'
 import { ErrorState, Skeleton } from '@/components/ui/States'
+import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useT } from '@/i18n/I18nProvider'
 import type { MessageKey } from '@/i18n/locales/en'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { applyTheme } from '@/lib/theme'
 import type { NotificationPrefs, SettingsPayload, Theme } from '@/lib/types'
 
@@ -335,17 +335,30 @@ function NotificationsTab({ settings }: { settings: SettingsPayload }) {
 }
 
 function AccountTab() {
-  const { invalidate, reloadSettings } = useWorkspace()
+  const { invalidate, reloadSettings, settings } = useWorkspace()
+  const { signOut } = useAuth()
   const toast = useToast()
   const [confirm, setConfirm] = useState<'reset' | 'clear' | null>(null)
   const { t } = useT()
 
+  /** Destructive demo actions are owner-only; show the translated reason instead of the raw API text. */
+  async function ownerAction(run: () => Promise<void>) {
+    try {
+      await run()
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) throw new Error(t('auth.ownerOnly'))
+      throw e
+    }
+  }
+
   return (
     <div className="space-y-4">
       <Section title={t('set.auth')} description={t('set.authDesc')}>
-        <div className="flex items-start justify-between gap-4 text-xs text-muted">
-          <p>{t('set.authBody')}</p>
-          <Badge>{t('set.singleUser')}</Badge>
+        <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
+          <p>{t('set.authBody', { email: settings?.user.email ?? '' })}</p>
+          <Button icon={<LogOut className="h-3.5 w-3.5" aria-hidden />} onClick={() => void signOut()}>
+            {t('auth.signOut')}
+          </Button>
         </div>
       </Section>
       <Section title={t('set.demoData')} description={t('set.demoDataDesc')}>
@@ -377,7 +390,7 @@ function AccountTab() {
         description={t('set.resetBody')}
         confirmLabel={t('set.resetConfirm')}
         onConfirm={async () => {
-          await api.resetDemo()
+          await ownerAction(api.resetDemo)
           await reloadSettings()
           invalidate()
           toast(t('set.resetDone'))
@@ -390,7 +403,7 @@ function AccountTab() {
         description={t('set.removeBody')}
         confirmLabel={t('set.removeConfirm')}
         onConfirm={async () => {
-          await api.clearDemo()
+          await ownerAction(api.clearDemo)
           invalidate()
           toast(t('set.removeDone'))
         }}

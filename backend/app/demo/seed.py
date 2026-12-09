@@ -1,4 +1,4 @@
-"""Creates the single demo workspace and (re)generates its demo metrics."""
+"""Demo applications and (re)generation of a workspace's demo metrics."""
 
 from datetime import date, datetime, timedelta
 
@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.demo.generator import generate_app
 from app.demo.profiles import DEMO_APPS
-from app.integrations import REGISTRY
 from app.models import (
     AdMetric,
     Application,
@@ -17,7 +16,6 @@ from app.models import (
     RevenueRecord,
     SubscriptionSnapshot,
     SyncRun,
-    User,
     Workspace,
 )
 from app.services.ingestion import PROVIDER_PRECEDENCE, IngestStats, ingest_revenue, record_sync_run
@@ -28,35 +26,6 @@ DEFAULT_NOTIFICATION_PREFS = {
     "integration_errors": True,
     "product_updates": False,
 }
-
-
-def ensure_workspace(db: Session, seed_demo: bool = True) -> Workspace:
-    """Return the workspace, creating user, workspace and integrations on first run."""
-    ws = db.scalar(select(Workspace).order_by(Workspace.id))
-    if ws is None:
-        user = User(
-            name="Demo Developer",
-            email="demo.developer@example.com",
-            theme="dark",
-            notification_prefs=dict(DEFAULT_NOTIFICATION_PREFS),
-        )
-        db.add(user)
-        db.flush()
-        ws = Workspace(name="Demo Studio", owner_id=user.id, timezone="UTC", currency="USD")
-        db.add(ws)
-        db.flush()
-        for provider in REGISTRY:
-            db.add(
-                Integration(
-                    workspace_id=ws.id, provider=provider, status="demo" if seed_demo else "not_connected"
-                )
-            )
-        if seed_demo:
-            _create_demo_apps(db, ws)
-        db.commit()
-    if seed_demo and _demo_data_is_stale(db, ws):
-        refresh_demo_metrics(db, ws)
-    return ws
 
 
 def _create_demo_apps(db: Session, ws: Workspace) -> None:
@@ -75,22 +44,6 @@ def _create_demo_apps(db: Session, ws: Workspace) -> None:
             )
         )
     db.flush()
-
-
-def _demo_data_is_stale(db: Session, ws: Workspace) -> bool:
-    has_demo_apps = db.scalar(
-        select(func.count())
-        .select_from(Application)
-        .where(Application.workspace_id == ws.id, Application.demo_profile.is_not(None))
-    )
-    if not has_demo_apps:
-        return False
-    latest = db.scalar(
-        select(func.max(DailyAnalytics.day)).where(
-            DailyAnalytics.workspace_id == ws.id, DailyAnalytics.is_demo.is_(True)
-        )
-    )
-    return latest is None or latest < date.today()
 
 
 def refresh_demo_metrics(db: Session, ws: Workspace, today: date | None = None) -> None:
@@ -138,6 +91,7 @@ def refresh_demo_metrics(db: Session, ws: Workspace, today: date | None = None) 
             record_sync_run(db, integration, stats, started, is_demo=True)
 
     _seed_notifications(db, ws, integrations)
+    ws.demo_refreshed_on = today
     db.commit()
 
 

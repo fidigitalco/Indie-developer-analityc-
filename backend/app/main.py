@@ -3,27 +3,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import inspect, select, text
+from sqlalchemy import select
 
-from app.api import analytics, applications, integrations, settings
+from app.api import analytics, applications, auth, integrations, settings
 from app.config import get_settings
-from app.db import Base, SessionLocal, engine
-from app.demo.seed import ensure_workspace
+from app.db import SessionLocal, engine
+from app.migrate import upgrade_database
 from app.models import Notification
-
-
-def _add_missing_columns() -> None:
-    """Add nullable columns introduced after a local database was created (pre-Alembic MVP)."""
-    insp = inspect(engine)
-    for table in Base.metadata.sorted_tables:
-        if not insp.has_table(table.name):
-            continue
-        existing = {c["name"] for c in insp.get_columns(table.name)}
-        for col in table.columns:
-            if col.name not in existing and col.nullable:
-                ddl = col.type.compile(dialect=engine.dialect)
-                with engine.begin() as conn:
-                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'))
+from app.security import OriginCheckMiddleware
 
 
 def _backfill_notification_templates() -> None:
@@ -54,12 +41,8 @@ def _backfill_notification_templates() -> None:
 
 
 def init_db() -> None:
-    # MVP: create tables directly. Introduce Alembic migrations before the first production deploy.
-    Base.metadata.create_all(engine)
-    _add_missing_columns()
+    upgrade_database(engine)
     _backfill_notification_templates()
-    with SessionLocal() as db:
-        ensure_workspace(db, seed_demo=get_settings().seed_demo_data)
 
 
 @asynccontextmanager
@@ -70,15 +53,25 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     cfg = get_settings()
-    app = FastAPI(title="DevPulse API", version="0.1.0", lifespan=lifespan)
+    docs = cfg.docs_enabled
+    app = FastAPI(
+        title="DevPulse API",
+        version="0.2.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    # Added first so it runs inside CORS: rejected requests still get CORS headers.
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=cfg.cors_origin_list)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "Authorization", "X-Workspace-Id"],
     )
-    for r in (settings.router, applications.router, integrations.router, analytics.router):
+    for r in (auth.router, settings.router, applications.router, integrations.router, analytics.router):
         app.include_router(r)
     return app
 

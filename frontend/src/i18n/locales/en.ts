@@ -552,9 +552,7 @@ const en = {
   'set.n.product_updates.desc': 'New features and integrations.',
   'set.auth': 'Authentication',
   'set.authDesc': 'Sign-in, password and team members.',
-  'set.authBody':
-    'This MVP runs as a single local workspace without authentication. User accounts and team invitations are planned for the next stage.',
-  'set.singleUser': 'Single-user',
+  'set.authBody': 'Signed in as {email}. Team invitations are planned for a later stage.',
   'set.demoData': 'Demo data',
   'set.demoDataDesc': 'Control the generated sample data used to explore DevPulse.',
   'set.reset': 'Reset demo workspace',
@@ -573,6 +571,26 @@ const en = {
     'Demo applications and their records are deleted and demo integrations are disconnected. You can restore them with Reset.',
   'set.removeConfirm': 'Remove demo data',
   'set.removeDone': 'Demo data removed',
+
+  // Authentication
+  'auth.signIn': 'Sign in',
+  'auth.signInTitle': 'Sign in to DevPulse',
+  'auth.signInSubtitle': 'Welcome back. Enter your email and password.',
+  'auth.register': 'Create account',
+  'auth.registerTitle': 'Create your DevPulse account',
+  'auth.registerSubtitle': 'Your workspace starts with demo data so you can explore every screen.',
+  'auth.name': 'Name',
+  'auth.email': 'Email',
+  'auth.password': 'Password',
+  'auth.passwordHint': 'At least {min} characters.',
+  'auth.noAccount': 'No account yet?',
+  'auth.haveAccount': 'Already have an account?',
+  'auth.signOut': 'Sign out',
+  'auth.invalid': 'Invalid email or password.',
+  'auth.emailTaken': 'An account with this email already exists.',
+  'auth.tooMany': 'Too many failed attempts. Try again in a few minutes.',
+  'auth.registrationClosed': 'New registrations are closed.',
+  'auth.ownerOnly': 'Only the workspace owner can do this.',
 } as const
 
 export type MessageKey = keyof typeof en

@@ -3,6 +3,7 @@ import {
   BadgeDollarSign,
   LayoutDashboard,
   Lightbulb,
+  LogOut,
   Megaphone,
   Plug,
   Repeat,
@@ -11,6 +12,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { IconButton } from '@/components/ui/Button'
+import { useAuth } from '@/context/AuthContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useT } from '@/i18n/I18nProvider'
 import type { MessageKey } from '@/i18n/locales/en'
@@ -57,6 +60,7 @@ export function Logo() {
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { settings, demoMode, apps } = useWorkspace()
+  const { signOut } = useAuth()
   const { t } = useT()
   return (
     <div className="flex h-full flex-col">
@@ -111,10 +115,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               .slice(0, 2)
               .join('') ?? '··'}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate text-xs font-medium text-fg">{settings?.workspace.name ?? t('nav.loading')}</div>
             <div className="truncate text-2xs text-subtle">{settings?.user.email ?? ''}</div>
           </div>
+          <IconButton label={t('auth.signOut')} title={t('auth.signOut')} onClick={() => void signOut()}>
+            <LogOut className="h-3.5 w-3.5" aria-hidden />
+          </IconButton>
         </div>
       </div>
     </div>

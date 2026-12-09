@@ -493,8 +493,7 @@ const ru: Messages = {
   'set.n.product_updates.desc': 'Новые функции и интеграции.',
   'set.auth': 'Аутентификация',
   'set.authDesc': 'Вход, пароль и участники команды.',
-  'set.authBody': 'Этот MVP работает как единое локальное рабочее пространство без аутентификации. Учётные записи и приглашения в команду запланированы на следующий этап.',
-  'set.singleUser': 'Один пользователь',
+  'set.authBody': 'Вы вошли как {email}. Приглашения в команду запланированы на следующий этап.',
   'set.demoData': 'Демоданные',
   'set.demoDataDesc': 'Управление сгенерированными демоданными для знакомства с DevPulse.',
   'set.reset': 'Сбросить демопространство',
@@ -511,6 +510,26 @@ const ru: Messages = {
   'set.removeBody': 'Демоприложения и их записи будут удалены, а демоинтеграции отключены. Восстановить их можно с помощью сброса.',
   'set.removeConfirm': 'Удалить демоданные',
   'set.removeDone': 'Демоданные удалены',
+
+  // Authentication
+  'auth.signIn': 'Войти',
+  'auth.signInTitle': 'Вход в DevPulse',
+  'auth.signInSubtitle': 'С возвращением. Введите email и пароль.',
+  'auth.register': 'Создать аккаунт',
+  'auth.registerTitle': 'Создайте аккаунт DevPulse',
+  'auth.registerSubtitle': 'Рабочее пространство начинается с демо-данных, чтобы вы могли изучить все экраны.',
+  'auth.name': 'Имя',
+  'auth.email': 'Email',
+  'auth.password': 'Пароль',
+  'auth.passwordHint': 'Не менее {min} символов.',
+  'auth.noAccount': 'Ещё нет аккаунта?',
+  'auth.haveAccount': 'Уже есть аккаунт?',
+  'auth.signOut': 'Выйти',
+  'auth.invalid': 'Неверный email или пароль.',
+  'auth.emailTaken': 'Аккаунт с этим email уже существует.',
+  'auth.tooMany': 'Слишком много неудачных попыток. Повторите через несколько минут.',
+  'auth.registrationClosed': 'Регистрация новых аккаунтов закрыта.',
+  'auth.ownerOnly': 'Это может сделать только владелец рабочего пространства.',
 }
 
 export default ru

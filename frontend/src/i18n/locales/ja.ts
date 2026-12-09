@@ -493,8 +493,7 @@ const ja: Messages = {
   'set.n.product_updates.desc': '新機能と新しい連携。',
   'set.auth': '認証',
   'set.authDesc': 'サインイン、パスワード、チームメンバー。',
-  'set.authBody': 'この MVP は認証なしの単一のローカルワークスペースとして動作します。ユーザーアカウントとチーム招待は次の段階で提供予定です。',
-  'set.singleUser': 'シングルユーザー',
+  'set.authBody': '{email} としてサインインしています。チーム招待は今後の段階で提供予定です。',
   'set.demoData': 'デモデータ',
   'set.demoDataDesc': 'DevPulse を試すために生成されたサンプルデータを管理します。',
   'set.reset': 'デモワークスペースをリセット',
@@ -511,6 +510,26 @@ const ja: Messages = {
   'set.removeBody': 'デモアプリとそのレコードが削除され、デモ連携が切断されます。「リセット」で復元できます。',
   'set.removeConfirm': 'デモデータを削除',
   'set.removeDone': 'デモデータを削除しました',
+
+  // Authentication
+  'auth.signIn': 'サインイン',
+  'auth.signInTitle': 'DevPulse にサインイン',
+  'auth.signInSubtitle': 'おかえりなさい。メールアドレスとパスワードを入力してください。',
+  'auth.register': 'アカウントを作成',
+  'auth.registerTitle': 'DevPulse アカウントを作成',
+  'auth.registerSubtitle': 'ワークスペースにはデモデータが入っているので、すべての画面を試せます。',
+  'auth.name': '名前',
+  'auth.email': 'メールアドレス',
+  'auth.password': 'パスワード',
+  'auth.passwordHint': '{min} 文字以上。',
+  'auth.noAccount': 'アカウントをお持ちでないですか？',
+  'auth.haveAccount': 'すでにアカウントをお持ちですか？',
+  'auth.signOut': 'サインアウト',
+  'auth.invalid': 'メールアドレスまたはパスワードが正しくありません。',
+  'auth.emailTaken': 'このメールアドレスのアカウントはすでに存在します。',
+  'auth.tooMany': '失敗が多すぎます。数分後にもう一度お試しください。',
+  'auth.registrationClosed': '新規登録は受け付けていません。',
+  'auth.ownerOnly': 'この操作はワークスペースのオーナーのみ行えます。',
 }
 
 export default ja

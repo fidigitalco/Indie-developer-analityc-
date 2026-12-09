@@ -3,6 +3,7 @@ import type {
   AppNotification,
   Application,
   ApplicationInput,
+  AuthPayload,
   Granularity,
   InsightsResponse,
   Integration,
@@ -40,11 +41,16 @@ function messageFrom(body: unknown, fallback: string): string {
 
 export const UNREACHABLE = 'Cannot reach the DevPulse API. Start the backend (uvicorn) and try again.'
 
+/** Dispatched on window when the API answers 401: the session is missing, expired or revoked. */
+export const UNAUTHORIZED_EVENT = 'devpulse:unauthorized'
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, {
       ...init,
+      // The session lives in an HttpOnly cookie; 'include' also sends it when the API is on another origin.
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     })
   } catch {
@@ -54,6 +60,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await res.json().catch(() => null)
   // The Vite dev proxy answers 500/502/503/504 with no JSON body when FastAPI isn't running.
   if (!res.ok && body === null && res.status >= 500) throw new ApiError(0, UNREACHABLE)
+  if (res.status === 401 && !path.startsWith('/api/auth/login')) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+  }
   if (!res.ok) throw new ApiError(res.status, messageFrom(body, `Request failed (${res.status})`))
   return body as T
 }
@@ -80,6 +89,14 @@ function qs(q: PeriodQuery): string {
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) })
 
 export const api = {
+  auth: {
+    me: () => request<AuthPayload>('/api/auth/me'),
+    login: (email: string, password: string) =>
+      request<AuthPayload>('/api/auth/login', { method: 'POST', ...json({ email, password }) }),
+    register: (name: string, email: string, password: string) =>
+      request<AuthPayload>('/api/auth/register', { method: 'POST', ...json({ name, email, password }) }),
+    logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  },
   settings: () => request<SettingsPayload>('/api/settings'),
   updateMe: (patch: Partial<Omit<User, 'id'>>) => request<User>('/api/me', { method: 'PATCH', ...json(patch) }),
   updateWorkspace: (patch: Partial<Omit<Workspace, 'id'>>) =>

@@ -19,7 +19,9 @@ interface FiltersContextValue extends FiltersState {
   setAppId: (id: number | null) => void
 }
 
-const STORAGE_KEY = 'devpulse.filters'
+// Filters are stored per user: an application id saved by one account means nothing to another.
+const STORAGE_PREFIX = 'devpulse.filters'
+const LEGACY_STORAGE_KEY = 'devpulse.filters'
 const Ctx = createContext<FiltersContextValue | null>(null)
 
 function defaults(): FiltersState {
@@ -29,9 +31,9 @@ function defaults(): FiltersState {
   return { preset: '30d', start: toIsoDate(start), end: toIsoDate(end), granularity: 'day', appId: null }
 }
 
-function load(): FiltersState {
+function load(storageKey: string): FiltersState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey)
     if (raw) return { ...defaults(), ...(JSON.parse(raw) as Partial<FiltersState>) }
   } catch {
     /* ignore corrupt storage */
@@ -48,12 +50,14 @@ function autoGranularity(preset: Preset, start: string, end: string): Granularit
   return 'day'
 }
 
-export function FiltersProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<FiltersState>(load)
+export function FiltersProvider({ userId, children }: { userId: number; children: ReactNode }) {
+  const storageKey = `${STORAGE_PREFIX}.${userId}`
+  const [state, setState] = useState<FiltersState>(() => load(storageKey))
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  }, [state])
+    localStorage.setItem(storageKey, JSON.stringify(state))
+    localStorage.removeItem(LEGACY_STORAGE_KEY) // pre-authentication, shared by everyone
+  }, [state, storageKey])
 
   const setPreset = useCallback(
     (preset: Preset) => setState((s) => ({ ...s, preset, granularity: preset === 'custom' ? s.granularity : 'day' })),

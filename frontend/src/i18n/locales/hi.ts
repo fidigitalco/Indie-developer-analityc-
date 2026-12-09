@@ -505,9 +505,7 @@ const hi: Messages = {
   'set.n.product_updates.desc': 'नई सुविधाएं और इंटीग्रेशन।',
   'set.auth': 'प्रमाणीकरण',
   'set.authDesc': 'साइन-इन, पासवर्ड और टीम के सदस्य।',
-  'set.authBody':
-    'यह MVP बिना प्रमाणीकरण के एक ही लोकल वर्कस्पेस के रूप में चलता है। उपयोगकर्ता खाते और टीम आमंत्रण अगले चरण के लिए नियोजित हैं।',
-  'set.singleUser': 'एकल-उपयोगकर्ता',
+  'set.authBody': 'आप {email} के रूप में साइन इन हैं। टीम आमंत्रण बाद के चरण के लिए नियोजित हैं।',
   'set.demoData': 'डेमो डेटा',
   'set.demoDataDesc': 'DevPulse को एक्सप्लोर करने के लिए इस्तेमाल होने वाले जनरेट किए गए सैंपल डेटा को नियंत्रित करें।',
   'set.reset': 'डेमो वर्कस्पेस रीसेट करें',
@@ -526,6 +524,26 @@ const hi: Messages = {
     'डेमो ऐप्लिकेशन और उनके रिकॉर्ड हटा दिए जाएंगे और डेमो इंटीग्रेशन डिस्कनेक्ट हो जाएंगे। आप उन्हें रीसेट से वापस ला सकते हैं।',
   'set.removeConfirm': 'डेमो डेटा हटाएं',
   'set.removeDone': 'डेमो डेटा हटाया गया',
+
+  // Authentication
+  'auth.signIn': 'साइन इन करें',
+  'auth.signInTitle': 'DevPulse में साइन इन करें',
+  'auth.signInSubtitle': 'फिर से स्वागत है। अपना ईमेल और पासवर्ड दर्ज करें।',
+  'auth.register': 'खाता बनाएँ',
+  'auth.registerTitle': 'अपना DevPulse खाता बनाएँ',
+  'auth.registerSubtitle': 'आपका वर्कस्पेस डेमो डेटा के साथ शुरू होता है ताकि आप हर स्क्रीन देख सकें।',
+  'auth.name': 'नाम',
+  'auth.email': 'ईमेल',
+  'auth.password': 'पासवर्ड',
+  'auth.passwordHint': 'कम से कम {min} अक्षर।',
+  'auth.noAccount': 'अभी तक खाता नहीं है?',
+  'auth.haveAccount': 'पहले से खाता है?',
+  'auth.signOut': 'साइन आउट करें',
+  'auth.invalid': 'ईमेल या पासवर्ड गलत है।',
+  'auth.emailTaken': 'इस ईमेल से एक खाता पहले से मौजूद है।',
+  'auth.tooMany': 'बहुत अधिक असफल प्रयास। कुछ मिनट बाद फिर कोशिश करें।',
+  'auth.registrationClosed': 'नए पंजीकरण बंद हैं।',
+  'auth.ownerOnly': 'यह केवल वर्कस्पेस का स्वामी कर सकता है।',
 }
 
 export default hi

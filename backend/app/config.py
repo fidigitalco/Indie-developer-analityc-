@@ -13,6 +13,15 @@ class Settings(BaseSettings):
     seed_demo_data: bool = True
     insights_provider: str = "rules"
 
+    # --- authentication
+    # Send the session cookie only over HTTPS. Keep false for http://localhost, true in production.
+    cookie_secure: bool = False
+    session_ttl_days: int = 30  # absolute lifetime of a session
+    session_idle_days: int = 7  # a session unused for this long expires
+    allow_registration: bool = True
+    # Serve the interactive API docs (/docs, /redoc, /openapi.json). Disable in production.
+    docs_enabled: bool = True
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

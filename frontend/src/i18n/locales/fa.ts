@@ -505,9 +505,7 @@ const fa: Messages = {
   'set.n.product_updates.desc': 'ویژگی‌ها و یکپارچه‌سازی‌های جدید.',
   'set.auth': 'احراز هویت',
   'set.authDesc': 'ورود، گذرواژه و اعضای تیم.',
-  'set.authBody':
-    'این MVP به‌صورت یک فضای کاری محلی واحد و بدون احراز هویت اجرا می‌شود. حساب‌های کاربری و دعوت اعضای تیم برای مرحلهٔ بعد برنامه‌ریزی شده‌اند.',
-  'set.singleUser': 'تک‌کاربره',
+  'set.authBody': 'با {email} وارد شده‌اید. دعوت اعضای تیم برای مرحلهٔ بعدی برنامه‌ریزی شده است.',
   'set.demoData': 'داده‌های نمایشی',
   'set.demoDataDesc': 'مدیریت داده‌های نمونهٔ تولیدشده برای بررسی DevPulse.',
   'set.reset': 'بازنشانی فضای کاری نمایشی',
@@ -526,6 +524,26 @@ const fa: Messages = {
     'برنامه‌های نمایشی و سوابق آن‌ها حذف و اتصال یکپارچه‌سازی‌های نمایشی قطع می‌شود. می‌توانید آن‌ها را با بازنشانی بازیابی کنید.',
   'set.removeConfirm': 'حذف داده‌های نمایشی',
   'set.removeDone': 'داده‌های نمایشی حذف شدند',
+
+  // Authentication
+  'auth.signIn': 'ورود',
+  'auth.signInTitle': 'ورود به DevPulse',
+  'auth.signInSubtitle': 'خوش برگشتید. ایمیل و رمز عبور خود را وارد کنید.',
+  'auth.register': 'ساخت حساب',
+  'auth.registerTitle': 'حساب DevPulse خود را بسازید',
+  'auth.registerSubtitle': 'فضای کاری شما با داده‌های نمایشی شروع می‌شود تا همهٔ صفحه‌ها را ببینید.',
+  'auth.name': 'نام',
+  'auth.email': 'ایمیل',
+  'auth.password': 'رمز عبور',
+  'auth.passwordHint': 'دست‌کم {min} نویسه.',
+  'auth.noAccount': 'هنوز حساب ندارید؟',
+  'auth.haveAccount': 'حساب دارید؟',
+  'auth.signOut': 'خروج',
+  'auth.invalid': 'ایمیل یا رمز عبور نادرست است.',
+  'auth.emailTaken': 'حسابی با این ایمیل وجود دارد.',
+  'auth.tooMany': 'تلاش‌های ناموفق زیاد است. چند دقیقهٔ دیگر دوباره امتحان کنید.',
+  'auth.registrationClosed': 'ثبت‌نام جدید بسته است.',
+  'auth.ownerOnly': 'فقط مالک فضای کاری می‌تواند این کار را انجام دهد.',
 }
 
 export default fa

@@ -1,34 +1,116 @@
+from dataclasses import dataclass
 from datetime import date
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, Header, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.sessions import COOKIE_NAME, resolve_session
 from app.db import get_db
-from app.models import Application, User, Workspace
+from app.models import Application, AuthSession, User, Workspace, WorkspaceMember
 from app.periods import Granularity, Period, PeriodError, resolve_period
 from app.repositories.metrics import Scope, active_providers
+from app.services.workspaces import ensure_demo_fresh
 
 DB = Annotated[Session, Depends(get_db)]
 
+NOT_AUTHENTICATED = "Not authenticated"
 
-def get_workspace(db: DB) -> Workspace:
-    """MVP has a single workspace and no authentication. Replace with the session user's workspace."""
-    ws = db.scalar(select(Workspace).order_by(Workspace.id))
-    if ws is None:
-        raise HTTPException(503, "Workspace not initialised")
-    return ws
+
+def unauthorized() -> HTTPException:
+    return HTTPException(401, NOT_AUTHENTICATED, headers={"WWW-Authenticate": "Bearer"})
+
+
+def token_from_request(request: Request) -> tuple[str | None, str | None]:
+    """(token, source) from an ``Authorization: Bearer`` header or the session cookie."""
+    auth = request.headers.get("authorization")
+    if auth:
+        scheme, _, value = auth.partition(" ")
+        if scheme.lower() == "bearer" and value.strip():
+            return value.strip(), "bearer"
+        return None, None
+    cookie = request.cookies.get(COOKIE_NAME)
+    if cookie:
+        return cookie, "cookie"
+    return None, None
+
+
+@dataclass(frozen=True)
+class CurrentSession:
+    session: AuthSession
+    user: User
+
+
+def get_current_session(request: Request, db: DB) -> CurrentSession:
+    token, _ = token_from_request(request)
+    resolved = resolve_session(db, token) if token else None
+    if resolved is None:
+        raise unauthorized()
+    return CurrentSession(*resolved)
+
+
+CurrentSessionDep = Annotated[CurrentSession, Depends(get_current_session)]
+
+
+def get_current_user(current: CurrentSessionDep) -> User:
+    return current.user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+@dataclass(frozen=True)
+class Membership:
+    workspace: Workspace
+    role: str
+
+
+def get_membership(
+    db: DB,
+    user: CurrentUser,
+    x_workspace_id: Annotated[int | None, Header(alias="X-Workspace-Id")] = None,
+) -> Membership:
+    """The workspace this request acts on: the one named by ``X-Workspace-Id``, or the user's first.
+
+    Access is decided only by ``workspace_members``. Asking for a workspace the user is not a
+    member of is refused with 403.
+    """
+    stmt = (
+        select(Workspace, WorkspaceMember.role)
+        .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
+        .where(WorkspaceMember.user_id == user.id)
+    )
+    if x_workspace_id is not None:
+        row = db.execute(stmt.where(Workspace.id == x_workspace_id)).first()
+        if row is None:
+            raise HTTPException(403, "You do not have access to this workspace.")
+    else:
+        row = db.execute(stmt.order_by(WorkspaceMember.id)).first()
+        if row is None:
+            raise HTTPException(403, "Your account is not a member of any workspace.")
+    ws, role = row
+    ensure_demo_fresh(db, ws)
+    return Membership(ws, role)
+
+
+MembershipDep = Annotated[Membership, Depends(get_membership)]
+
+
+def get_workspace(m: MembershipDep) -> Workspace:
+    return m.workspace
 
 
 WS = Annotated[Workspace, Depends(get_workspace)]
 
 
-def get_user(db: DB, ws: WS) -> User:
-    user = db.get(User, ws.owner_id)
-    if user is None:
-        raise HTTPException(503, "User not initialised")
-    return user
+def require_owner(m: MembershipDep) -> Membership:
+    if m.role != "owner":
+        raise HTTPException(403, "Only the workspace owner can do this.")
+    return m
+
+
+OwnerMembership = Annotated[Membership, Depends(require_owner)]
 
 
 class PeriodParams:

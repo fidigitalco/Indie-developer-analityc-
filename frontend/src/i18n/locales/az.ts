@@ -493,8 +493,7 @@ const az: Messages = {
   'set.n.product_updates.desc': 'Yeni funksiyalar və inteqrasiyalar.',
   'set.auth': 'Autentifikasiya',
   'set.authDesc': 'Giriş, parol və komanda üzvləri.',
-  'set.authBody': 'Bu MVP autentifikasiyasız tək lokal iş sahəsi kimi işləyir. İstifadəçi hesabları və komanda dəvətləri növbəti mərhələ üçün planlaşdırılıb.',
-  'set.singleUser': 'Tək istifadəçi',
+  'set.authBody': '{email} kimi daxil olmusunuz. Komanda dəvətləri sonrakı mərhələ üçün planlaşdırılıb.',
   'set.demoData': 'Demo məlumatlar',
   'set.demoDataDesc': 'DevPulse ilə tanışlıq üçün yaradılmış nümunə məlumatları idarə edin.',
   'set.reset': 'Demo iş sahəsini sıfırla',
@@ -511,6 +510,26 @@ const az: Messages = {
   'set.removeBody': 'Demo tətbiqlər və onların qeydləri silinəcək, demo inteqrasiyalar ayrılacaq. Onları Sıfırla ilə bərpa edə bilərsiniz.',
   'set.removeConfirm': 'Demo məlumatları sil',
   'set.removeDone': 'Demo məlumatlar silindi',
+
+  // Authentication
+  'auth.signIn': 'Daxil ol',
+  'auth.signInTitle': 'DevPulse-a daxil olun',
+  'auth.signInSubtitle': 'Xoş gördük. E-poçt və parolunuzu daxil edin.',
+  'auth.register': 'Hesab yarat',
+  'auth.registerTitle': 'DevPulse hesabınızı yaradın',
+  'auth.registerSubtitle': 'İş sahəniz demo məlumatlarla başlayır ki, bütün ekranları araşdıra biləsiniz.',
+  'auth.name': 'Ad',
+  'auth.email': 'E-poçt',
+  'auth.password': 'Parol',
+  'auth.passwordHint': 'Ən azı {min} simvol.',
+  'auth.noAccount': 'Hələ hesabınız yoxdur?',
+  'auth.haveAccount': 'Artıq hesabınız var?',
+  'auth.signOut': 'Çıxış',
+  'auth.invalid': 'E-poçt və ya parol yanlışdır.',
+  'auth.emailTaken': 'Bu e-poçtla hesab artıq mövcuddur.',
+  'auth.tooMany': 'Çoxlu uğursuz cəhd. Bir neçə dəqiqədən sonra yenidən cəhd edin.',
+  'auth.registrationClosed': 'Yeni qeydiyyat bağlıdır.',
+  'auth.ownerOnly': 'Bunu yalnız iş sahəsinin sahibi edə bilər.',
 }
 
 export default az

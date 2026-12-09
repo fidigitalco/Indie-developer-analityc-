@@ -28,7 +28,8 @@ Requirements: [Python 3.11+](https://www.python.org/downloads/) and [Node.js 20+
 - **macOS / Linux:** run `./start.sh`
 
 The first run installs everything (a few minutes). After that the app opens in your
-browser at http://localhost:5173 with sample data for four demo apps. On Windows a second
+browser at http://localhost:5173. Create an account on the sign-up page: every new account
+gets its own workspace with sample data for four demo apps. On Windows a second
 window titled "DevPulse API" runs the backend. Keep both windows open while you use the app.
 
 ## Getting started (manual)
@@ -46,9 +47,10 @@ cp .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-On first start the database tables are created and the demo workspace is seeded. If the
-demo data is older than today, it's regenerated on startup so the demo window always ends today.
-API docs: http://localhost:8000/docs
+On startup the database is migrated to the latest schema with Alembic (a database created
+by an older version is upgraded in place, keeping its data). Each account's demo data is
+regenerated on its first request of the day, so the demo window always ends today.
+API docs: http://localhost:8000/docs (set `DOCS_ENABLED=false` in production)
 
 ### 2. Frontend
 
@@ -65,8 +67,32 @@ Open http://localhost:5173. The Vite dev server proxies `/api` to the backend on
 
 Set `DATABASE_URL` in `backend/.env`, for example
 `postgresql+psycopg://devpulse:devpulse@localhost:5432/devpulse`. The driver (`psycopg`) is
-already in `requirements.txt`. Tables are created on startup; add Alembic migrations
-before running in production.
+already in `requirements.txt`. Migrations run on startup, or by hand with
+`alembic upgrade head` from `backend/`. After changing `app/models.py`, create a migration with
+`alembic revision --autogenerate -m "describe the change"` and review it before committing.
+
+## Authentication and workspaces
+
+- **Accounts:** `POST /api/auth/register`, `/login`, `/logout` and `GET /api/auth/me`. Passwords
+  are hashed with scrypt from the Python standard library and must be 10–128 characters long.
+- **Sessions:** a random token in an `HttpOnly`, `SameSite=Lax` cookie (`devpulse_session`). The
+  database stores only its SHA-256 hash. Sessions expire after 30 days, or after 7 days without
+  use, and sign-out revokes them. API clients may send the same token as `Authorization: Bearer`.
+  Set `COOKIE_SECURE=true` when serving over HTTPS.
+- **Workspaces:** access is granted only by membership (`workspace_members`, role `owner` or
+  `member`). Requests act on the user's first workspace, or on the one named by an
+  `X-Workspace-Id` header. Resources from another workspace answer 404, and a workspace the user
+  is not a member of answers 403. Resetting or removing demo data is owner-only.
+- **Protection:** every `/api/*` route except `/api/health`, `/api/auth/register` and
+  `/api/auth/login` requires a session. `tests/test_protection.py` checks this for every
+  route, including routes added later.
+- **CSRF:** besides `SameSite=Lax`, a state-changing request authenticated by the cookie must come
+  from an origin listed in `CORS_ORIGINS` (or from the API's own origin).
+- **Sign-in throttling:** 10 failed attempts per email and IP within 15 minutes are refused with
+  429. The counter is kept in memory, so it applies per API process.
+- **Upgrading an older install:** the pre-authentication "Demo Studio" workspace is kept in the
+  database, but its user has no password and cannot sign in. New accounts start with their own
+  demo workspace.
 
 ## Quality checks
 
@@ -128,19 +154,24 @@ Français, Deutsch, Italiano, Polski, العربية (RTL), فارسی (RTL), �
 ```
 backend/
   app/
-    api/            REST routers (analytics, applications, integrations, settings)
+    api/            REST routers (auth, analytics, applications, integrations, settings)
+    auth/           Password hashing, session tokens, sign-in rate limiting
     integrations/   Provider adapter contract + one adapter per platform (not yet live)
-    services/       analytics.py (all metric logic), ingestion.py (dedup), demo_sync.py
+    services/       analytics.py (all metric logic), ingestion.py (dedup), demo_sync.py,
+                    workspaces.py (new-account workspace, daily demo refresh)
     repositories/   Read-side queries scoped by workspace, period, app and active providers
     insights/       InsightProvider protocol + deterministic rules engine
     demo/           Demo app profiles, deterministic generator, seeding
     models.py       SQLAlchemy schema      schemas.py  Pydantic API models
+    migrate.py      Runs Alembic on startup security.py CSRF origin check
     periods.py      Date range resolution  currency.py Currency registry
-  tests/            pytest suite (periods, dedup, metric identities, API)
+  migrations/       Alembic migrations (0001 baseline, 0002 authentication)
+  tests/            pytest suite (auth, route protection, workspace isolation, migrations,
+                    periods, dedup, metric identities, API)
 frontend/
   src/
     components/     ui/ (primitives), charts/, layout/, feature components
-    context/        Workspace (settings, apps, integrations), filters, toasts
+    context/        Auth (session), workspace (settings, apps, integrations), filters, toasts
     hooks/          useApi, useAnalytics
     lib/            API client, types, formatting, periods
     pages/          One file per route
@@ -154,7 +185,8 @@ docs/
 - **No live integrations.** Adapters define the contract, the credentials each provider will
   need, and docs links, but they raise `LiveIntegrationUnavailable`. `POST /api/integrations/{p}/connect`
   returns `501`.
-- **No authentication.** The app runs as a single local user and workspace.
+- **No team management UI yet.** Memberships and roles exist in the API and database, but there
+  are no invitations, no password reset email and no email verification yet.
 - **USD only.** Other currencies are listed as "coming soon" until FX conversion is added at
   ingestion.
 - **Demo revenue granularity.** Demo revenue is stored as daily settlement batches per app,
@@ -162,4 +194,3 @@ docs/
 - **Notification preferences are saved, but no email is sent yet.**
 - Workspace timezone and week-start settings are stored. Charts use calendar days and ISO
   (Monday) weeks.
-- Tables are created with `create_all`. Add Alembic before production.

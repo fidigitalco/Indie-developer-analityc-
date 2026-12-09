@@ -7,11 +7,13 @@ PY=$(command -v python3 || command -v python || true)
 [ -n "$PY" ] || { echo "Python 3.11+ is required: https://www.python.org/downloads/"; exit 1; }
 command -v npm >/dev/null || { echo "Node.js is required: https://nodejs.org/"; exit 1; }
 
-if [ ! -f backend/.venv/.installed ]; then
+# .installed holds a copy of the requirements last installed, so new dependencies are
+# picked up automatically after an update.
+if ! cmp -s backend/requirements.txt backend/.venv/.installed 2>/dev/null; then
   echo "[1/3] Installing backend (Python) packages..."
   [ -d backend/.venv ] || "$PY" -m venv backend/.venv
   backend/.venv/bin/python -m pip install --disable-pip-version-check -q -r backend/requirements.txt
-  touch backend/.venv/.installed
+  cp backend/requirements.txt backend/.venv/.installed
 fi
 [ -f backend/.env ] || cp backend/.env.example backend/.env
 [ -f frontend/.env ] || cp frontend/.env.example frontend/.env

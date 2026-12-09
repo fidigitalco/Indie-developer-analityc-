@@ -9,11 +9,15 @@ if not defined PY where python >nul 2>nul && set "PY=python"
 if not defined PY goto :nopython
 where npm >nul 2>nul || goto :nonode
 
-if not exist "backend\.venv\.installed" (
+REM .installed holds a copy of the requirements last installed, so new dependencies are
+REM picked up automatically after an update.
+set "NEED_INSTALL=1"
+if exist "backend\.venv\.installed" fc /b "backend\requirements.txt" "backend\.venv\.installed" >nul 2>nul && set "NEED_INSTALL="
+if defined NEED_INSTALL (
   echo [1/3] Installing backend (Python) packages...
   if not exist "backend\.venv" %PY% -m venv backend\.venv || goto :fail
   backend\.venv\Scripts\python -m pip install --disable-pip-version-check -q -r backend\requirements.txt || goto :fail
-  echo ok> "backend\.venv\.installed"
+  copy /y "backend\requirements.txt" "backend\.venv\.installed" >nul
 )
 if not exist "backend\.env" copy "backend\.env.example" "backend\.env" >nul
 if not exist "frontend\.env" copy "frontend\.env.example" "frontend\.env" >nul

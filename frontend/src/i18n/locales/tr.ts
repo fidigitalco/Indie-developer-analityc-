@@ -493,8 +493,7 @@ const tr: Messages = {
   'set.n.product_updates.desc': 'Yeni özellikler ve entegrasyonlar.',
   'set.auth': 'Kimlik doğrulama',
   'set.authDesc': 'Oturum açma, parola ve ekip üyeleri.',
-  'set.authBody': 'Bu MVP, kimlik doğrulama olmadan tek bir yerel çalışma alanı olarak çalışır. Kullanıcı hesapları ve ekip davetleri bir sonraki aşama için planlanmıştır.',
-  'set.singleUser': 'Tek kullanıcı',
+  'set.authBody': '{email} olarak giriş yaptınız. Ekip davetleri sonraki bir aşama için planlanıyor.',
   'set.demoData': 'Demo veri',
   'set.demoDataDesc': 'DevPulse\'u keşfetmek için kullanılan örnek verileri yönetin.',
   'set.reset': 'Demo çalışma alanını sıfırla',
@@ -511,6 +510,26 @@ const tr: Messages = {
   'set.removeBody': 'Demo uygulamalar ve kayıtları silinir, demo entegrasyonların bağlantısı kesilir. Bunları Sıfırla ile geri yükleyebilirsiniz.',
   'set.removeConfirm': 'Demo verileri kaldır',
   'set.removeDone': 'Demo veriler kaldırıldı',
+
+  // Authentication
+  'auth.signIn': 'Giriş yap',
+  'auth.signInTitle': 'DevPulse\'a giriş yapın',
+  'auth.signInSubtitle': 'Tekrar hoş geldiniz. E-posta ve parolanızı girin.',
+  'auth.register': 'Hesap oluştur',
+  'auth.registerTitle': 'DevPulse hesabınızı oluşturun',
+  'auth.registerSubtitle': 'Çalışma alanınız demo verisiyle başlar, böylece tüm ekranları keşfedebilirsiniz.',
+  'auth.name': 'Ad',
+  'auth.email': 'E-posta',
+  'auth.password': 'Parola',
+  'auth.passwordHint': 'En az {min} karakter.',
+  'auth.noAccount': 'Henüz hesabınız yok mu?',
+  'auth.haveAccount': 'Zaten hesabınız var mı?',
+  'auth.signOut': 'Çıkış yap',
+  'auth.invalid': 'E-posta veya parola hatalı.',
+  'auth.emailTaken': 'Bu e-posta ile bir hesap zaten var.',
+  'auth.tooMany': 'Çok fazla başarısız deneme. Birkaç dakika sonra tekrar deneyin.',
+  'auth.registrationClosed': 'Yeni kayıtlar kapalı.',
+  'auth.ownerOnly': 'Bunu yalnızca çalışma alanının sahibi yapabilir.',
 }
 
 export default tr

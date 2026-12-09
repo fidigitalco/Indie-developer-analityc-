@@ -51,6 +51,35 @@ class WorkspaceUpdate(BaseModel):
     week_starts_on: Literal["monday", "sunday"] | None = None
 
 
+# --------------------------------------------------------------------- auth
+PASSWORD_MIN, PASSWORD_MAX = 10, 128
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    # No minimum here: a wrong password must get the same answer whatever its length.
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+
+
+class MembershipOut(BaseModel):
+    id: int
+    name: str
+    role: Literal["owner", "member"]
+
+
+class AuthOut(BaseModel):
+    """Who is signed in and which workspaces they can open. Never carries the session token."""
+
+    user: UserOut
+    workspaces: list[MembershipOut]
+
+
 class CurrencyOut(BaseModel):
     code: str
     name: str

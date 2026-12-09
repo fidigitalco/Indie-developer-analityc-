@@ -493,8 +493,7 @@ const uz: Messages = {
   'set.n.product_updates.desc': 'Yangi funksiyalar va integratsiyalar.',
   'set.auth': 'Autentifikatsiya',
   'set.authDesc': 'Kirish, parol va jamoa aʼzolari.',
-  'set.authBody': 'Ushbu MVP autentifikatsiyasiz yagona lokal ish maydoni sifatida ishlaydi. Foydalanuvchi hisoblari va jamoaga taklifnomalar keyingi bosqichda rejalashtirilgan.',
-  'set.singleUser': 'Bitta foydalanuvchi',
+  'set.authBody': 'Siz {email} sifatida kirdingiz. Jamoaga taklif qilish keyingi bosqichga rejalashtirilgan.',
   'set.demoData': 'Demo maʼlumotlar',
   'set.demoDataDesc': 'DevPulse bilan tanishish uchun yaratilgan namunaviy maʼlumotlarni boshqaring.',
   'set.reset': 'Demo ish maydonini tiklash',
@@ -511,6 +510,26 @@ const uz: Messages = {
   'set.removeBody': 'Demo ilovalar va ularning yozuvlari oʻchiriladi, demo integratsiyalar uziladi. Ularni Tiklash orqali qayta tiklashingiz mumkin.',
   'set.removeConfirm': 'Demo maʼlumotlarni oʻchirish',
   'set.removeDone': 'Demo maʼlumotlar oʻchirildi',
+
+  // Authentication
+  'auth.signIn': 'Kirish',
+  'auth.signInTitle': 'DevPulse’ga kirish',
+  'auth.signInSubtitle': 'Xush kelibsiz. Email va parolingizni kiriting.',
+  'auth.register': 'Hisob yaratish',
+  'auth.registerTitle': 'DevPulse hisobingizni yarating',
+  'auth.registerSubtitle': 'Ish maydoningiz barcha ekranlarni ko‘rib chiqishingiz uchun demo ma’lumotlar bilan boshlanadi.',
+  'auth.name': 'Ism',
+  'auth.email': 'Email',
+  'auth.password': 'Parol',
+  'auth.passwordHint': 'Kamida {min} ta belgi.',
+  'auth.noAccount': 'Hali hisobingiz yo‘qmi?',
+  'auth.haveAccount': 'Hisobingiz bormi?',
+  'auth.signOut': 'Chiqish',
+  'auth.invalid': 'Email yoki parol noto‘g‘ri.',
+  'auth.emailTaken': 'Bu email bilan hisob allaqachon mavjud.',
+  'auth.tooMany': 'Juda ko‘p muvaffaqiyatsiz urinish. Bir necha daqiqadan so‘ng qayta urinib ko‘ring.',
+  'auth.registrationClosed': 'Yangi ro‘yxatdan o‘tish yopiq.',
+  'auth.ownerOnly': 'Buni faqat ish maydoni egasi qila oladi.',
 }
 
 export default uz

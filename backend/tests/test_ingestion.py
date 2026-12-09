@@ -21,9 +21,10 @@ def _rec(ref: str, amount: int = 1000) -> dict:
 
 
 def test_same_transaction_from_two_integrations_is_stored_once(client):
+    ws_id = client.get("/api/auth/me").json()["workspaces"][0]["id"]
     with SessionLocal() as db:
-        ws = db.scalar(select(Workspace))
-        app = db.scalar(select(Application))
+        ws = db.get(Workspace, ws_id)
+        app = db.scalar(select(Application).where(Application.workspace_id == ws.id))
         rows = [{**_rec(f"test:txn:{i}"), "application_id": app.id} for i in range(5)]
         first = ingest_revenue(db, ws.id, "app_store_connect", rows, is_demo=False)
         second = ingest_revenue(db, ws.id, "revenuecat", rows, is_demo=False)
@@ -43,9 +44,10 @@ def test_same_transaction_from_two_integrations_is_stored_once(client):
 
 
 def test_duplicates_within_one_batch_are_skipped(client):
+    ws_id = client.get("/api/auth/me").json()["workspaces"][0]["id"]
     with SessionLocal() as db:
-        ws = db.scalar(select(Workspace))
-        app = db.scalar(select(Application))
+        ws = db.get(Workspace, ws_id)
+        app = db.scalar(select(Application).where(Application.workspace_id == ws.id))
         rows = [{**_rec("test:dup"), "application_id": app.id}] * 3
         stats = ingest_revenue(db, ws.id, "stripe", rows, is_demo=False)
         db.rollback()

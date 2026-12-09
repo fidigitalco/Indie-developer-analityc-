@@ -493,8 +493,7 @@ const zh: Messages = {
   'set.n.product_updates.desc': '新功能和新集成。',
   'set.auth': '身份验证',
   'set.authDesc': '登录、密码和团队成员。',
-  'set.authBody': '此 MVP 以单个本地工作区运行，不需要身份验证。用户账户和团队邀请功能计划在下一阶段推出。',
-  'set.singleUser': '单用户',
+  'set.authBody': '当前登录账号：{email}。团队邀请功能计划在后续阶段推出。',
   'set.demoData': '演示数据',
   'set.demoDataDesc': '管理用于体验 DevPulse 的生成示例数据。',
   'set.reset': '重置演示工作区',
@@ -511,6 +510,26 @@ const zh: Messages = {
   'set.removeBody': '演示应用及其记录将被删除，演示集成将断开连接。您可以通过“重置”恢复它们。',
   'set.removeConfirm': '移除演示数据',
   'set.removeDone': '演示数据已移除',
+
+  // Authentication
+  'auth.signIn': '登录',
+  'auth.signInTitle': '登录 DevPulse',
+  'auth.signInSubtitle': '欢迎回来。请输入邮箱和密码。',
+  'auth.register': '创建账号',
+  'auth.registerTitle': '创建 DevPulse 账号',
+  'auth.registerSubtitle': '你的工作区会预置演示数据，方便你浏览每个页面。',
+  'auth.name': '姓名',
+  'auth.email': '邮箱',
+  'auth.password': '密码',
+  'auth.passwordHint': '至少 {min} 个字符。',
+  'auth.noAccount': '还没有账号？',
+  'auth.haveAccount': '已有账号？',
+  'auth.signOut': '退出登录',
+  'auth.invalid': '邮箱或密码不正确。',
+  'auth.emailTaken': '该邮箱已注册账号。',
+  'auth.tooMany': '失败次数过多，请几分钟后再试。',
+  'auth.registrationClosed': '暂不开放新用户注册。',
+  'auth.ownerOnly': '只有工作区所有者可以执行此操作。',
 }
 
 export default zh

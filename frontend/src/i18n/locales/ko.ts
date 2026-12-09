@@ -493,8 +493,7 @@ const ko: Messages = {
   'set.n.product_updates.desc': '새로운 기능 및 연동.',
   'set.auth': '인증',
   'set.authDesc': '로그인, 비밀번호 및 팀원.',
-  'set.authBody': '이 MVP는 인증 없이 단일 로컬 워크스페이스로 실행됩니다. 사용자 계정과 팀 초대 기능은 다음 단계에서 제공될 예정입니다.',
-  'set.singleUser': '단일 사용자',
+  'set.authBody': '{email}(으)로 로그인했습니다. 팀 초대 기능은 이후 단계에 제공될 예정입니다.',
   'set.demoData': '데모 데이터',
   'set.demoDataDesc': 'DevPulse를 둘러보는 데 사용되는 생성된 샘플 데이터를 관리합니다.',
   'set.reset': '데모 워크스페이스 초기화',
@@ -511,6 +510,26 @@ const ko: Messages = {
   'set.removeBody': '데모 앱과 해당 기록이 삭제되고 데모 연동이 해제됩니다. 초기화로 다시 복원할 수 있습니다.',
   'set.removeConfirm': '데모 데이터 삭제',
   'set.removeDone': '데모 데이터가 삭제되었습니다',
+
+  // Authentication
+  'auth.signIn': '로그인',
+  'auth.signInTitle': 'DevPulse에 로그인',
+  'auth.signInSubtitle': '다시 오신 것을 환영합니다. 이메일과 비밀번호를 입력하세요.',
+  'auth.register': '계정 만들기',
+  'auth.registerTitle': 'DevPulse 계정 만들기',
+  'auth.registerSubtitle': '워크스페이스는 데모 데이터로 시작하므로 모든 화면을 살펴볼 수 있습니다.',
+  'auth.name': '이름',
+  'auth.email': '이메일',
+  'auth.password': '비밀번호',
+  'auth.passwordHint': '{min}자 이상.',
+  'auth.noAccount': '아직 계정이 없으신가요?',
+  'auth.haveAccount': '이미 계정이 있으신가요?',
+  'auth.signOut': '로그아웃',
+  'auth.invalid': '이메일 또는 비밀번호가 올바르지 않습니다.',
+  'auth.emailTaken': '이 이메일로 된 계정이 이미 있습니다.',
+  'auth.tooMany': '실패한 시도가 너무 많습니다. 몇 분 후에 다시 시도하세요.',
+  'auth.registrationClosed': '신규 가입이 닫혀 있습니다.',
+  'auth.ownerOnly': '워크스페이스 소유자만 할 수 있습니다.',
 }
 
 export default ko

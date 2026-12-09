@@ -1,6 +1,8 @@
 fastapi==0.165.2
 uvicorn[standard]==0.56.0
 SQLAlchemy==2.1.10
+# Database migrations (applied automatically on API startup)
+alembic==1.20.1
 pydantic==2.14.4
 pydantic-settings==2.16.4
 # PostgreSQL driver (only needed when DATABASE_URL points at PostgreSQL)

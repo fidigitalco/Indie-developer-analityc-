@@ -505,9 +505,7 @@ const pl: Messages = {
   'set.n.product_updates.desc': 'Nowe funkcje i integracje.',
   'set.auth': 'Uwierzytelnianie',
   'set.authDesc': 'Logowanie, hasło i członkowie zespołu.',
-  'set.authBody':
-    'To MVP działa jako pojedynczy lokalny obszar roboczy bez uwierzytelniania. Konta użytkowników i zaproszenia do zespołu są planowane na kolejny etap.',
-  'set.singleUser': 'Jeden użytkownik',
+  'set.authBody': 'Zalogowano jako {email}. Zaproszenia do zespołu są planowane na późniejszy etap.',
   'set.demoData': 'Dane demonstracyjne',
   'set.demoDataDesc': 'Zarządzaj wygenerowanymi danymi przykładowymi służącymi do poznawania DevPulse.',
   'set.reset': 'Zresetuj obszar demo',
@@ -526,6 +524,26 @@ const pl: Messages = {
     'Aplikacje demo i ich dane zostaną usunięte, a integracje demo odłączone. Możesz je przywrócić za pomocą opcji Resetuj.',
   'set.removeConfirm': 'Usuń dane demo',
   'set.removeDone': 'Usunięto dane demo',
+
+  // Authentication
+  'auth.signIn': 'Zaloguj się',
+  'auth.signInTitle': 'Zaloguj się do DevPulse',
+  'auth.signInSubtitle': 'Witaj ponownie. Podaj e-mail i hasło.',
+  'auth.register': 'Utwórz konto',
+  'auth.registerTitle': 'Utwórz konto DevPulse',
+  'auth.registerSubtitle': 'Twój obszar roboczy zaczyna się od danych demonstracyjnych, więc możesz poznać każdy ekran.',
+  'auth.name': 'Imię',
+  'auth.email': 'E-mail',
+  'auth.password': 'Hasło',
+  'auth.passwordHint': 'Co najmniej {min} znaków.',
+  'auth.noAccount': 'Nie masz jeszcze konta?',
+  'auth.haveAccount': 'Masz już konto?',
+  'auth.signOut': 'Wyloguj się',
+  'auth.invalid': 'Nieprawidłowy e-mail lub hasło.',
+  'auth.emailTaken': 'Konto z tym adresem e-mail już istnieje.',
+  'auth.tooMany': 'Zbyt wiele nieudanych prób. Spróbuj ponownie za kilka minut.',
+  'auth.registrationClosed': 'Rejestracja nowych kont jest zamknięta.',
+  'auth.ownerOnly': 'Tylko właściciel obszaru roboczego może to zrobić.',
 }
 
 export default pl

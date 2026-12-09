@@ -493,8 +493,7 @@ const es: Messages = {
   'set.n.product_updates.desc': 'Nuevas funciones e integraciones.',
   'set.auth': 'Autenticación',
   'set.authDesc': 'Inicio de sesión, contraseña y miembros del equipo.',
-  'set.authBody': 'Este MVP funciona como un único espacio de trabajo local sin autenticación. Las cuentas de usuario y las invitaciones de equipo están previstas para la siguiente fase.',
-  'set.singleUser': 'Un solo usuario',
+  'set.authBody': 'Has iniciado sesión como {email}. Las invitaciones de equipo están previstas para una etapa posterior.',
   'set.demoData': 'Datos de demostración',
   'set.demoDataDesc': 'Controle los datos de ejemplo generados para explorar DevPulse.',
   'set.reset': 'Restablecer espacio de demostración',
@@ -511,6 +510,26 @@ const es: Messages = {
   'set.removeBody': 'Se eliminan las aplicaciones de demostración y sus registros, y se desconectan las integraciones de demostración. Puede restaurarlos con Restablecer.',
   'set.removeConfirm': 'Eliminar datos de demostración',
   'set.removeDone': 'Datos de demostración eliminados',
+
+  // Authentication
+  'auth.signIn': 'Iniciar sesión',
+  'auth.signInTitle': 'Inicia sesión en DevPulse',
+  'auth.signInSubtitle': 'Hola de nuevo. Introduce tu correo y tu contraseña.',
+  'auth.register': 'Crear cuenta',
+  'auth.registerTitle': 'Crea tu cuenta de DevPulse',
+  'auth.registerSubtitle': 'Tu espacio de trabajo empieza con datos de demostración para que puedas explorar todas las pantallas.',
+  'auth.name': 'Nombre',
+  'auth.email': 'Correo electrónico',
+  'auth.password': 'Contraseña',
+  'auth.passwordHint': 'Al menos {min} caracteres.',
+  'auth.noAccount': '¿Aún no tienes cuenta?',
+  'auth.haveAccount': '¿Ya tienes una cuenta?',
+  'auth.signOut': 'Cerrar sesión',
+  'auth.invalid': 'Correo o contraseña incorrectos.',
+  'auth.emailTaken': 'Ya existe una cuenta con este correo.',
+  'auth.tooMany': 'Demasiados intentos fallidos. Vuelve a intentarlo en unos minutos.',
+  'auth.registrationClosed': 'Los registros nuevos están cerrados.',
+  'auth.ownerOnly': 'Solo el propietario del espacio de trabajo puede hacer esto.',
 }
 
 export default es

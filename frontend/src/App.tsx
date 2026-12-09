@@ -1,7 +1,9 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import { Logo } from '@/components/layout/Sidebar'
 import { Skeleton } from '@/components/ui/States'
+import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { FiltersProvider } from '@/context/FiltersContext'
 import { ToastProvider } from '@/context/ToastContext'
 import { WorkspaceProvider } from '@/context/WorkspaceContext'
@@ -17,6 +19,7 @@ const ApplicationsPage = lazy(() => import('@/pages/ApplicationsPage'))
 const ApplicationDetailPage = lazy(() => import('@/pages/ApplicationDetailPage'))
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
+const AuthPage = lazy(() => import('@/pages/AuthPage'))
 
 function PageFallback() {
   const { t } = useT()
@@ -35,20 +38,81 @@ function PageFallback() {
 
 const page = (el: ReactNode) => <Suspense fallback={<PageFallback />}>{el}</Suspense>
 
+function FullPageLoading() {
+  const { t } = useT()
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-bg" aria-busy="true" aria-label={t('nav.loading')}>
+      <div className="animate-pulse">
+        <Logo />
+      </div>
+    </div>
+  )
+}
+
+/** Signed-in area: workspace data is only loaded once there is a session. */
+function RequireAuth() {
+  const { state } = useAuth()
+  const location = useLocation()
+  if (state.status === 'loading') return <FullPageLoading />
+  if (state.status === 'signed-out') return <Navigate to="/login" replace state={{ from: location }} />
+  const userId = state.session.user.id
+  return (
+    // Keyed by user so nothing from a previous account survives a sign-in on the same browser.
+    <WorkspaceProvider key={userId}>
+      <FiltersProvider userId={userId}>
+        <Outlet />
+      </FiltersProvider>
+    </WorkspaceProvider>
+  )
+}
+
+/** Sign-in and registration pages; a signed-in user is sent back where they came from. */
+function PublicOnly({ children }: { children: ReactNode }) {
+  const { state } = useAuth()
+  const location = useLocation()
+  if (state.status === 'loading') return <FullPageLoading />
+  if (state.status === 'signed-in') {
+    const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
+    return <Navigate to={from && from !== '/login' && from !== '/register' ? from : '/'} replace />
+  }
+  return <Suspense fallback={<FullPageLoading />}>{children}</Suspense>
+}
+
 const router = createBrowserRouter([
   {
-    element: <AppShell />,
+    path: 'login',
+    element: (
+      <PublicOnly>
+        <AuthPage mode="login" />
+      </PublicOnly>
+    ),
+  },
+  {
+    path: 'register',
+    element: (
+      <PublicOnly>
+        <AuthPage mode="register" />
+      </PublicOnly>
+    ),
+  },
+  {
+    element: <RequireAuth />,
     children: [
-      { index: true, element: page(<DashboardPage />) },
-      { path: 'revenue', element: page(<RevenuePage />) },
-      { path: 'subscriptions', element: page(<SubscriptionsPage />) },
-      { path: 'advertising', element: page(<AdvertisingPage />) },
-      { path: 'insights', element: page(<InsightsPage />) },
-      { path: 'applications', element: page(<ApplicationsPage />) },
-      { path: 'applications/:id', element: page(<ApplicationDetailPage />) },
-      { path: 'integrations', element: page(<IntegrationsPage />) },
-      { path: 'settings', element: page(<SettingsPage />) },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: page(<DashboardPage />) },
+          { path: 'revenue', element: page(<RevenuePage />) },
+          { path: 'subscriptions', element: page(<SubscriptionsPage />) },
+          { path: 'advertising', element: page(<AdvertisingPage />) },
+          { path: 'insights', element: page(<InsightsPage />) },
+          { path: 'applications', element: page(<ApplicationsPage />) },
+          { path: 'applications/:id', element: page(<ApplicationDetailPage />) },
+          { path: 'integrations', element: page(<IntegrationsPage />) },
+          { path: 'settings', element: page(<SettingsPage />) },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ])
@@ -63,11 +127,9 @@ export default function App() {
   return (
     <I18nProvider>
       <ToastProvider>
-        <WorkspaceProvider>
-          <FiltersProvider>
-            <Routes />
-          </FiltersProvider>
-        </WorkspaceProvider>
+        <AuthProvider>
+          <Routes />
+        </AuthProvider>
       </ToastProvider>
     </I18nProvider>
   )

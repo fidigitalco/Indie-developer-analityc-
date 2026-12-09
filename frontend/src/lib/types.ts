@@ -21,6 +21,20 @@ export interface User {
   notification_prefs: NotificationPrefs
 }
 
+export interface Membership {
+  id: number
+  name: string
+  role: 'owner' | 'member'
+}
+
+/** Who is signed in. The session token itself is an HttpOnly cookie and never reaches JavaScript. */
+export interface AuthPayload {
+  user: User
+  workspaces: Membership[]
+}
+
+export const PASSWORD_MIN_LENGTH = 10
+
 export interface Workspace {
   id: number
   name: string
