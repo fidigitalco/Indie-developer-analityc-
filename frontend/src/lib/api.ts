@@ -116,6 +116,14 @@ export const api = {
   disconnect: (provider: string) =>
     request<Integration>(`/api/integrations/${provider}/disconnect`, { method: 'POST' }),
   sync: (provider: string) => request<Integration>(`/api/integrations/${provider}/sync`, { method: 'POST' }),
+  // Credentials go to the backend once; responses never contain secrets.
+  connect: (provider: string, credentials: Record<string, string>) =>
+    request<Integration>(`/api/integrations/${provider}/connect`, { method: 'POST', ...json({ credentials }) }),
+  relink: (provider: string, linkId: number, applicationId: number) =>
+    request<Integration>(`/api/integrations/${provider}/links/${linkId}`, {
+      method: 'PATCH',
+      ...json({ application_id: applicationId }),
+    }),
 
   dashboard: (q: PeriodQuery) => request<AnalyticsResponse>(`/api/analytics/dashboard?${qs(q)}`),
   revenue: (q: PeriodQuery) => request<AnalyticsResponse>(`/api/analytics/revenue?${qs(q)}`),
@@ -123,11 +131,14 @@ export const api = {
   advertising: (q: PeriodQuery) => request<AnalyticsResponse>(`/api/analytics/advertising?${qs(q)}`),
   applicationAnalytics: (id: number, q: PeriodQuery) =>
     request<AnalyticsResponse>(`/api/analytics/applications/${id}?${qs({ ...q, appId: null })}`),
-  insights: (q: PeriodQuery) => request<InsightsResponse>(`/api/analytics/insights?${qs(q)}`),
+  insights: (q: PeriodQuery & { lang?: string }) =>
+    request<InsightsResponse>(`/api/analytics/insights?${qs(q)}&lang=${encodeURIComponent(q.lang ?? 'en')}`),
 
   notifications: () => request<AppNotification[]>('/api/notifications'),
   markRead: (id: number) => request<AppNotification>(`/api/notifications/${id}/read`, { method: 'POST' }),
   markAllRead: () => request<void>('/api/notifications/read-all', { method: 'POST' }),
+  testEmail: () => request<{ sent_to: string }>('/api/notifications/test-email', { method: 'POST' }),
+  refreshFx: () => request<{ days: number; latest: string | null }>('/api/fx/refresh', { method: 'POST' }),
 
   resetDemo: () => request<void>('/api/demo/reset', { method: 'POST' }),
   clearDemo: () => request<void>('/api/demo/clear', { method: 'POST' }),

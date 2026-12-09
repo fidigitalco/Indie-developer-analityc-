@@ -1,0 +1,68 @@
+"""Command line jobs: ``python -m app.cli sync|fx|digest|run|diagnose``.
+
+Use these from cron when the in-process scheduler is disabled (SCHEDULER_ENABLED=false).
+"""
+
+import argparse
+import json
+
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.main import init_db
+from app.models import Integration, Workspace
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    parser.add_argument("command", choices=["sync", "fx", "digest", "run", "diagnose"])
+    parser.add_argument("provider", nargs="?", help="for diagnose: e.g. admob, google_play_console")
+    parser.add_argument("--days", type=int, default=14, help="for diagnose: days to fetch")
+    parser.add_argument(
+        "--all", action="store_true", help="sync every connected integration, not only due ones"
+    )
+    parser.add_argument("--workspace", type=int, help="for diagnose: only this workspace id")
+    args = parser.parse_args()
+    init_db()
+    with SessionLocal() as db:
+        if args.command == "diagnose":
+            from app.diagnose import diagnose
+
+            rows = db.scalars(select(Integration).where(Integration.credential.has())).all()
+            rows = [i for i in rows if not args.provider or i.provider == args.provider]
+            rows = [i for i in rows if args.workspace is None or i.workspace_id == args.workspace]
+            if not rows:
+                print("No connected integration with stored credentials.")
+            for i in rows:
+                ws = db.get(Workspace, i.workspace_id)
+                print(f"== workspace {i.workspace_id} ({ws.name if ws else '?'})")
+                print(diagnose(i, args.days), end="\n\n")
+        elif args.command == "run":
+            from app.scheduler import run_jobs_once
+
+            print(json.dumps(run_jobs_once(), default=str))
+        elif args.command == "fx":
+            from app.currency import refresh_rates
+
+            print(f"stored rates for {refresh_rates(db)} days")
+        elif args.command == "digest":
+            from app.services.notify import send_weekly_digest
+
+            for ws in db.scalars(select(Workspace)):
+                print(ws.name, "sent" if send_weekly_digest(db, ws, force=True) else "not sent")
+        else:
+            from app.services.sync import run_live_sync, sync_all_due
+
+            if args.all:
+                rows = db.scalars(
+                    select(Integration).where(Integration.status.in_(("connected", "error")))
+                ).all()
+                runs = [run_live_sync(db, i) for i in rows if i.credential is not None]
+            else:
+                runs = sync_all_due(db)
+            for r in runs:
+                print(r.integration.provider, r.status, r.records_inserted, r.error or "")
+
+
+if __name__ == "__main__":
+    main()

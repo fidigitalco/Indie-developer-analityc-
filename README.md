@@ -32,6 +32,11 @@ browser at http://localhost:5173. Create an account on the sign-up page: every n
 gets its own workspace with sample data for four demo apps. On Windows a second
 window titled "DevPulse API" runs the backend. Keep both windows open while you use the app.
 
+## Deploy with Docker
+
+`docker compose up -d --build` runs the web app and API in one container on port 8000.
+See [docs/DEPLOY.md](docs/DEPLOY.md) for Coolify / Dokploy and environment variables.
+
 ## Getting started (manual)
 
 Requirements: Python 3.11+ and Node.js 20+.
@@ -123,15 +128,22 @@ npm run build
 - **Subscriptions:** active subscriptions, new subscriptions, cancellations, churn, MRR, ARR,
   ARPU, trend charts, and breakdowns by store and by app.
 - **Advertising:** impressions, clicks, CTR, eCPM, estimated earnings, and performance by app.
-- **Insights:** deterministic, rule-based observations. A provider interface is ready for an
-  AI provider later.
+- **Insights:** deterministic, rule-based observations, or (optionally) insights written by
+  Claude from aggregated metrics in the user's language, with the rules engine as fallback.
 - **Applications:** add, edit and delete apps. Each app has a name, icon, color, platforms,
   category, bundle ID, connection status, revenue and subscriptions, and its own analytics page.
-- **Integrations:** cards for the five providers showing status, last sync time and the last
-  sync result (new records and duplicates skipped). Actions: demo connect, sync and
-  disconnect. Disconnecting a provider removes its data from every report.
-- **Settings:** profile, workspace, currency (USD, with an extensible registry), dark, light
-  or system theme, notification preferences, and account settings (reset or remove demo data).
+- **Integrations:** live connections to App Store Connect, Google Play Console, AdMob,
+  RevenueCat and Stripe with read-only credentials, or demo mode. Credentials are verified with
+  the provider, stored encrypted (Fernet) and never returned by the API. A daily background
+  sync imports revenue, fees, refunds, subscriptions, ad earnings and downloads; transactions
+  reported twice are counted once. Provider apps are linked to DevPulse applications (by
+  bundle ID or name) and can be re-linked. Failed syncs mark the integration and notify you.
+- **Currencies:** reports convert to the workspace currency with daily ECB reference rates
+  (AZN via the official 1.70/USD peg); amounts are stored in their original currency.
+- **E-mail:** integration errors, revenue alerts and a Monday digest over any SMTP server,
+  in English, Azerbaijani, Turkish or Russian (following the interface language).
+- **Settings:** profile, workspace, reporting currency, dark, light or system theme,
+  notification preferences, and account settings (reset or remove demo data).
 - In-app notification center, plus loading, empty and error states on every page.
   Responsive from 360 px up, with keyboard-accessible dialogs and menus.
 
@@ -156,18 +168,19 @@ backend/
   app/
     api/            REST routers (auth, analytics, applications, integrations, settings)
     auth/           Password hashing, session tokens, sign-in rate limiting
-    integrations/   Provider adapter contract + one adapter per platform (not yet live)
-    services/       analytics.py (all metric logic), ingestion.py (dedup), demo_sync.py,
+    integrations/   Adapter contract + live adapters (app_store, google_play, admob, revenuecat, stripe)
+    services/       analytics.py (metrics), ingestion.py (dedup), sync.py (live sync), notify.py (e-mail),
                     workspaces.py (new-account workspace, daily demo refresh)
+    security.py     Credential encryption   scheduler.py  Background jobs   cli.py  Cron commands
     repositories/   Read-side queries scoped by workspace, period, app and active providers
-    insights/       InsightProvider protocol + deterministic rules engine
+    insights/       InsightProvider protocol, rules engine, optional Claude provider
     demo/           Demo app profiles, deterministic generator, seeding
     models.py       SQLAlchemy schema      schemas.py  Pydantic API models
-    migrate.py      Runs Alembic on startup security.py CSRF origin check
-    periods.py      Date range resolution  currency.py Currency registry
-  migrations/       Alembic migrations (0001 baseline, 0002 authentication)
+    migrate.py      Runs Alembic on startup csrf.py     CSRF origin check
+    periods.py      Date range resolution  currency.py Currencies, ECB rates, conversion
+  migrations/       Alembic migrations (0001 baseline, 0002 authentication, 0003 live integrations)
   tests/            pytest suite (auth, route protection, workspace isolation, migrations,
-                    periods, dedup, metric identities, API)
+                    live adapters against mocked APIs, periods, dedup, metric identities, API)
 frontend/
   src/
     components/     ui/ (primitives), charts/, layout/, feature components
@@ -180,17 +193,32 @@ docs/
   ANALYTICS.md      Metric definitions and calculation assumptions
 ```
 
+## Live integrations
+
+| Provider | What is imported | Credentials (read-only) |
+| --- | --- | --- |
+| App Store Connect | Daily sales (gross, proceeds → fee, refunds), downloads, subscription report (active, MRR) | Team API key (Sales/Finance): issuer ID, key ID, .p8, vendor number |
+| Google Play Console | Monthly earnings (final fees), sales reports as provisional data until earnings arrive, installs | Service account JSON with "View financial data" + reports bucket ID |
+| AdMob | Impressions, clicks, estimated earnings per app and day | OAuth client ID/secret + refresh token (admob.readonly) |
+| RevenueCat | Current active subscriptions and MRR (history builds up daily) | v2 secret key + project ID |
+| Stripe | Charges, refunds, fees; subscription counts and MRR | Restricted key (`rk_…`) |
+
+The first sync backfills `INITIAL_BACKFILL_DAYS` (90); later syncs re-read the last three days.
+`python -m app.cli sync --all` syncs from the command line. The adapters are tested against
+mocked API responses (`backend/tests/test_live.py`); check the first sync result after
+connecting a real account. Step-by-step key setup for each provider is in
+[docs/CONNECT.md](docs/CONNECT.md); `python -m app.cli diagnose <provider>` is a dry run that
+prints the requests, HTTP statuses and report columns (no secrets, nothing written).
+
 ## Known limitations
 
-- **No live integrations.** Adapters define the contract, the credentials each provider will
-  need, and docs links, but they raise `LiveIntegrationUnavailable`. `POST /api/integrations/{p}/connect`
-  returns `501`.
 - **No team management UI yet.** Memberships and roles exist in the API and database, but there
   are no invitations, no password reset email and no email verification yet.
-- **USD only.** Other currencies are listed as "coming soon" until FX conversion is added at
-  ingestion.
+- **Live adapters are verified with mocked APIs only** in this repository; provider report
+  formats change occasionally.
+- RevenueCat's public API exposes current values only, so its history starts when you connect.
+  Google Play's reports contain no subscriber counts; use RevenueCat for those.
 - **Demo revenue granularity.** Demo revenue is stored as daily settlement batches per app,
   store and type, not as individual customer transactions.
-- **Notification preferences are saved, but no email is sent yet.**
 - Workspace timezone and week-start settings are stored. Charts use calendar days and ISO
   (Monday) weeks.

@@ -26,11 +26,11 @@ import type { BreakdownItem } from '@/lib/types'
 
 export default function DashboardPage() {
   const { data, error, loading, fetching, reload } = useAnalytics(api.dashboard)
-  const insights = useAnalytics(api.insights)
   const { money, moneyAxis, currency } = useMoneyFormatters()
   const theme = useChartTheme()
   const [mode, setMode] = useState<'total' | 'source'>('total')
-  const { t, tx } = useT()
+  const { t, tx, lang } = useT()
+  const insights = useAnalytics((q) => api.insights({ ...q, lang: lang.code }))
   const TOTAL_SERIES: SeriesDef[] = [
     { key: 'gross', label: t('series.gross'), slot: 0 },
     { key: 'net', label: t('series.net'), slot: 1 },

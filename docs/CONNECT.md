@@ -1,0 +1,73 @@
+# Connecting your own accounts
+
+Every key is entered on the **Integrations** page of your own DevPulse deployment. It is
+validated against the provider, stored encrypted on your server and never shown again. Only the
+workspace owner can connect or disconnect an integration. Before connecting real accounts, follow
+"Before exposing it publicly" in `docs/DEPLOY.md` (`DEVPULSE_SECRET_KEY`, `COOKIE_SECURE=true`, and
+`ALLOW_REGISTRATION=false` once your account exists).
+
+After connecting, run the dry-run check on the server. It prints every request the adapter
+made (method, host, path, HTTP status), the column headers of downloaded report files and what
+would be imported. It writes nothing and prints no secrets, so the output is safe to share
+when something does not match:
+
+```bash
+docker compose exec devpulse python -m app.cli diagnose google_play_console
+docker compose exec devpulse python -m app.cli diagnose admob --days 30
+docker compose exec devpulse python -m app.cli diagnose app_store_connect --days 7
+```
+
+Without Docker: `cd backend && python -m app.cli diagnose <provider>`. Each block starts with the
+workspace it belongs to; add `--workspace <id>` to check a single workspace.
+
+## Google Play Console
+
+1. Google Cloud Console → create (or choose) a project → **IAM & Admin → Service accounts**
+   → create a service account → **Keys → Add key → JSON**. Download the file.
+2. Play Console → **Users and permissions → Invite new users** → the service account's
+   e-mail → account permissions **View app information and download bulk reports** and
+   **View financial data, orders and cancellation survey responses**.
+3. Play Console → **Download reports → Financial** → **Copy Cloud Storage URI**. It looks like
+   `gs://pubsite_prod_rev_0123456789/`. Paste it (or just `pubsite_prod_rev_…`) as the bucket ID.
+4. Paste the whole JSON file into **Service account JSON key**.
+
+Notes:
+- A newly invited service account can take **up to 24–48 hours** before the bucket allows it.
+  Until then validation fails with 403 — wait and retry, the setup is not wrong.
+- Earnings files appear monthly (early the following month). For the current month DevPulse
+  uses sales reports with an estimated 15% fee until earnings arrive.
+- No Google Cloud billing is needed: reading this bucket is free.
+
+## AdMob
+
+1. Google Cloud Console (any project) → **APIs & Services → Library** → enable **AdMob API**.
+2. **APIs & Services → OAuth consent screen** → External → add your Google account as a test
+   user → add the scope `https://www.googleapis.com/auth/admob.readonly`.
+3. **Credentials → Create credentials → OAuth client ID → Web application**, authorized
+   redirect URI `https://developers.google.com/oauthplayground`. Note the client ID and secret.
+4. Open <https://developers.google.com/oauthplayground> → gear icon → **Use your own OAuth
+   credentials** → enter the client ID/secret → in "Input your own scopes" enter
+   `https://www.googleapis.com/auth/admob.readonly` → **Authorize APIs** with the Google account
+   that owns the AdMob account → **Exchange authorization code for tokens** → copy the
+   **refresh token**.
+5. AdMob → **Settings → Account information** → **Publisher ID** (`pub-…`).
+
+Notes:
+- While the consent screen is in **Testing** status, Google expires refresh tokens after
+  **7 days**; DevPulse then shows the integration as *Error* and e-mails you. Either publish the
+  consent screen ("In production"; an unverified app only shows a warning to you) or create a new
+  refresh token and reconnect.
+- Earnings are estimates in your AdMob reporting currency.
+
+## App Store Connect
+
+1. App Store Connect → **Users and Access → Integrations → App Store Connect API → Team Keys**
+   → generate a key with the **Finance** role (Sales also works for sales reports).
+2. Note the **Issuer ID** (above the list) and the **Key ID**; download the `.p8` file — it can
+   be downloaded only once.
+3. **Payments and Financial Reports** → the **vendor number** is shown at the top left.
+4. Paste the whole `.p8` file, including the `BEGIN`/`END` lines.
+
+Notes:
+- Daily reports are published the next day (Pacific time); the last day may be missing.
+- The first sync downloads one report per day for 90 days and takes a few minutes.

@@ -108,4 +108,10 @@ def test_members_can_read_but_only_owners_can_wipe(client, make_user):
     assert b.get("/api/applications", headers=h).status_code == 200
     assert b.post("/api/demo/reset", headers=h).status_code == 403
     assert b.post("/api/demo/clear", headers=h).status_code == 403
+    # Live credentials are owner-only too.
+    connect = b.post(
+        "/api/integrations/stripe/connect", headers=h, json={"credentials": {"restricted_key": "x"}}
+    )
+    assert connect.status_code == 403
+    assert b.post("/api/integrations/stripe/disconnect", headers=h).status_code == 403
     assert client.get("/api/applications").json()  # A's demo apps are still there

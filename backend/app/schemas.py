@@ -27,6 +27,7 @@ class UserOut(ORM):
     email: str
     theme: Literal["dark", "light", "system"]
     notification_prefs: NotificationPrefs
+    language: str | None = None
 
 
 class UserUpdate(BaseModel):
@@ -34,6 +35,7 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
     theme: Literal["dark", "light", "system"] | None = None
     notification_prefs: NotificationPrefs | None = None
+    language: str | None = Field(None, min_length=2, max_length=8, pattern=r"^[a-zA-Z-]+$")
 
 
 class WorkspaceOut(ORM):
@@ -88,10 +90,20 @@ class CurrencyOut(BaseModel):
     supported: bool
 
 
+class FeaturesOut(BaseModel):
+    """Server-side capabilities, so the UI can explain what is configured."""
+
+    email: bool
+    ai_insights: bool
+    scheduler: bool
+    sync_interval_hours: int
+
+
 class SettingsOut(BaseModel):
     user: UserOut
     workspace: WorkspaceOut
     currencies: list[CurrencyOut]
+    features: FeaturesOut
 
 
 # ------------------------------------------------------------- applications
@@ -163,6 +175,15 @@ class SyncRunOut(ORM):
     records_inserted: int
     duplicates_skipped: int
     is_demo: bool
+    error: str | None = None
+
+
+class AppLinkOut(BaseModel):
+    id: int
+    external_ref: str
+    external_name: str
+    application_id: int
+    application_name: str
 
 
 class IntegrationOut(BaseModel):
@@ -177,6 +198,19 @@ class IntegrationOut(BaseModel):
     last_synced_at: datetime | None
     last_error: str | None
     last_sync: SyncRunOut | None
+    has_credentials: bool = False
+    # Non-secret credential values (IDs) so the form can show what is connected. Secrets are never returned.
+    public_credentials: dict[str, str] = {}
+    app_links: list[AppLinkOut] = []
+    next_sync_at: datetime | None = None
+
+
+class ConnectBody(BaseModel):
+    credentials: dict[str, str] = Field(min_length=1)
+
+
+class AppLinkUpdate(BaseModel):
+    application_id: int
 
 
 # ---------------------------------------------------------------- analytics
@@ -264,6 +298,9 @@ class InsightsResponse(BaseModel):
     period: PeriodOut
     generator: str
     generator_description: str
+    ai: bool = False
+    # Set when the AI provider failed and the rules engine answered instead.
+    fallback_reason: str | None = None
     is_demo: bool
     insights: list[InsightOut]
 

@@ -1,65 +1,59 @@
-"""CSRF defence for cookie-authenticated requests.
+"""Encryption for integration credentials.
 
-The session cookie is ``SameSite=Lax``, so browsers do not attach it to cross-site POSTs. As a
-second layer, a state-changing request that is authenticated by the cookie (not by an
-``Authorization`` header) and carries an ``Origin`` header must come from an allowed origin
-(``CORS_ORIGINS``) or from the API's own origin. Bearer-token clients are not affected: a
-browser never adds that header on its own, so it cannot be forged cross-site.
+Credentials are encrypted with Fernet (AES-128-CBC + HMAC-SHA256) before they are written to
+the database and are only decrypted inside the sync service. The API never returns them.
+
+The key comes from ``DEVPULSE_SECRET_KEY`` (recommended in production). If it is not set, a key
+is generated on first use and written to ``SECRET_KEY_FILE`` with 0600 permissions. Losing the key
+means stored credentials can no longer be decrypted; integrations then have to be reconnected.
 """
 
 import json
-from http.cookies import SimpleCookie
+import os
+from functools import lru_cache
+from pathlib import Path
 
-from starlette.types import ASGIApp, Receive, Scope, Send
+from cryptography.fernet import Fernet, InvalidToken
 
-from app.auth.sessions import COOKIE_NAME
-
-UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+from app.config import get_settings
 
 
-class OriginCheckMiddleware:
-    def __init__(self, app: ASGIApp, allowed_origins: list[str]):
-        self.app = app
-        self.allowed = {o.rstrip("/").lower() for o in allowed_origins}
+class CredentialDecryptError(RuntimeError):
+    pass
 
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (
-            scope["type"] == "http"
-            and scope["method"] in UNSAFE_METHODS
-            and self._is_cross_origin_cookie_request(scope)
-        ):
-            body = json.dumps({"detail": "Cross-origin request rejected."}).encode()
-            await send(
-                {
-                    "type": "http.response.start",
-                    "status": 403,
-                    "headers": [
-                        (b"content-type", b"application/json"),
-                        (b"content-length", str(len(body)).encode()),
-                    ],
-                }
-            )
-            await send({"type": "http.response.body", "body": body})
-            return
-        await self.app(scope, receive, send)
 
-    def _is_cross_origin_cookie_request(self, scope: Scope) -> bool:
-        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
-        if "authorization" in headers:
-            return False
-        cookies = SimpleCookie()
-        try:
-            cookies.load(headers.get("cookie", ""))
-        except Exception:  # malformed Cookie header: no session cookie to protect
-            return False
-        if COOKIE_NAME not in cookies:
-            return False
-        origin = headers.get("origin")
-        if not origin:
-            return False  # not sent by a browser making a cross-site request
-        origin = origin.rstrip("/").lower()
-        if origin in self.allowed:
-            return False
-        scheme = scope.get("scheme", "http")
-        own = f"{scheme}://{headers.get('host', '')}".lower()
-        return origin != own
+@lru_cache
+def _fernet() -> Fernet:
+    cfg = get_settings()
+    key = cfg.devpulse_secret_key.strip()
+    if not key:
+        path = Path(cfg.secret_key_file)
+        if path.is_file():
+            key = path.read_text().strip()
+        else:
+            key = Fernet.generate_key().decode()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(key)
+    try:
+        return Fernet(key.encode())
+    except ValueError as e:
+        raise RuntimeError(
+            "DEVPULSE_SECRET_KEY must be a Fernet key (32 url-safe base64-encoded bytes). "
+            "Generate one with: python -c "
+            '"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
+        ) from e
+
+
+def encrypt_credentials(values: dict[str, str]) -> str:
+    return _fernet().encrypt(json.dumps(values).encode()).decode()
+
+
+def decrypt_credentials(token: str) -> dict[str, str]:
+    try:
+        return json.loads(_fernet().decrypt(token.encode()))
+    except InvalidToken as e:
+        raise CredentialDecryptError(
+            "Stored credentials cannot be decrypted (the encryption key changed). Reconnect the integration."
+        ) from e

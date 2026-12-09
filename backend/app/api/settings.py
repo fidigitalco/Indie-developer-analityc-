@@ -5,11 +5,12 @@ from sqlalchemy import delete, func, select, update
 
 from app.api.deps import DB, WS, CurrentUser, OwnerMembership
 from app.config import get_settings
-from app.currency import CURRENCIES, is_supported
+from app.currency import currency_list, is_supported
 from app.demo.seed import _create_demo_apps, refresh_demo_metrics
-from app.models import Application, Integration, Notification, User
+from app.models import Application, AppLink, Integration, IntegrationCredential, Notification, User
 from app.schemas import (
     CurrencyOut,
+    FeaturesOut,
     NotificationOut,
     SettingsOut,
     UserOut,
@@ -21,11 +22,18 @@ from app.schemas import (
 router = APIRouter(prefix="/api", tags=["settings"])
 
 
-def _settings(user: User, ws) -> SettingsOut:
+def _settings(db, user: User, ws) -> SettingsOut:
+    cfg = get_settings()
     return SettingsOut(
         user=UserOut.model_validate(user),
         workspace=WorkspaceOut.model_validate(ws),
-        currencies=[CurrencyOut(**c.__dict__) for c in CURRENCIES.values()],
+        currencies=[CurrencyOut(**c.__dict__) for c in currency_list(db)],
+        features=FeaturesOut(
+            email=cfg.smtp_configured,
+            ai_insights=cfg.insights_provider == "anthropic" and bool(cfg.anthropic_api_key),
+            scheduler=cfg.scheduler_enabled,
+            sync_interval_hours=cfg.sync_interval_hours,
+        ),
     )
 
 
@@ -35,8 +43,8 @@ def health():
 
 
 @router.get("/settings", response_model=SettingsOut)
-def read_settings(user: CurrentUser, ws: WS):
-    return _settings(user, ws)
+def read_settings(db: DB, user: CurrentUser, ws: WS):
+    return _settings(db, user, ws)
 
 
 @router.patch("/me", response_model=UserOut)
@@ -62,8 +70,8 @@ def update_workspace(db: DB, ws: WS, body: WorkspaceUpdate):
     data = body.model_dump(exclude_unset=True)
     if "currency" in data:
         data["currency"] = data["currency"].upper()
-        if not is_supported(data["currency"]):
-            raise HTTPException(422, f"Currency {data['currency']} is not supported yet.")
+        if not is_supported(db, data["currency"]):
+            raise HTTPException(422, f"No exchange rates are available for {data['currency']} yet.")
     if "name" in data:
         data["name"] = data["name"].strip()
         if not data["name"]:
@@ -72,6 +80,34 @@ def update_workspace(db: DB, ws: WS, body: WorkspaceUpdate):
         setattr(ws, k, v)
     db.commit()
     return WorkspaceOut.model_validate(ws)
+
+
+@router.post("/notifications/test-email")
+def test_email(db: DB, user: CurrentUser, ws: WS):
+    """Send a test e-mail to the signed-in user's address using the server's SMTP settings."""
+    from app.services.notify import EmailNotConfigured, send_test
+
+    try:
+        return {"sent_to": send_test(db, ws.id, user)}
+    except EmailNotConfigured as e:
+        raise HTTPException(409, str(e)) from e
+    except OSError as e:
+        raise HTTPException(502, f"The SMTP server could not be reached ({type(e).__name__}).") from e
+    except Exception as e:  # smtplib errors (authentication, recipient refused, …)
+        raise HTTPException(502, f"The SMTP server rejected the message: {e}") from e
+
+
+@router.post("/fx/refresh")
+def refresh_fx(db: DB, ws: WS):
+    """Fetch the latest ECB reference rates now (normally done daily by the scheduler)."""
+    from app.currency import latest_rate_day, refresh_rates
+
+    try:
+        days = refresh_rates(db)
+    except Exception as e:  # network errors
+        db.rollback()
+        raise HTTPException(502, f"Exchange rates could not be downloaded ({type(e).__name__}).") from e
+    return {"days": days, "latest": latest_rate_day(db)}
 
 
 # ------------------------------------------------------------- notifications
@@ -108,16 +144,19 @@ def mark_all_read(db: DB, ws: WS):
 # ---------------------------------------------------------------- demo data
 @router.post("/demo/reset", status_code=204)
 def reset_demo(db: DB, owner: OwnerMembership):
-    """Restore the workspace to its initial demo state (apps, integrations, notifications, metrics).
+    """Restore the initial demo state. Owner only.
 
-    Owner only: this deletes every application in the workspace, including user-created ones.
+    Live integrations, their credentials and their linked apps are kept; every other application
+    in the workspace (demo or user-created) is deleted.
     """
     ws = owner.workspace
-    db.execute(delete(Application).where(Application.workspace_id == ws.id))
+    live_apps = select(AppLink.application_id)
+    live_integrations = select(IntegrationCredential.integration_id)
+    db.execute(delete(Application).where(Application.workspace_id == ws.id, Application.id.not_in(live_apps)))
     db.execute(delete(Notification).where(Notification.workspace_id == ws.id))
     db.execute(
         update(Integration)
-        .where(Integration.workspace_id == ws.id)
+        .where(Integration.workspace_id == ws.id, Integration.id.not_in(live_integrations))
         .values(status="demo", last_synced_at=None, last_error=None)
     )
     _create_demo_apps(db, ws)

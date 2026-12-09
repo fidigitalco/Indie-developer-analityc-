@@ -1,4 +1,4 @@
-import { Cpu, Lightbulb } from 'lucide-react'
+import { Cpu, Lightbulb, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { InsightCard } from '@/components/InsightCard'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -16,9 +16,9 @@ import type { Insight } from '@/lib/types'
 type Filter = 'all' | Insight['category']
 
 export default function InsightsPage() {
-  const { data, error, loading, fetching, reload } = useAnalytics(api.insights)
+  const { t, lang } = useT()
+  const { data, error, loading, fetching, reload } = useAnalytics((q) => api.insights({ ...q, lang: lang.code }))
   const [filter, setFilter] = useState<Filter>('all')
-  const { t } = useT()
   const items = data?.insights.filter((i) => filter === 'all' || i.category === filter) ?? []
 
   return (
@@ -79,15 +79,25 @@ export default function InsightsPage() {
             <div className="space-y-3 p-4 text-xs leading-relaxed text-muted">
               <div className="flex items-center justify-between">
                 <span>{t('ins.generator')}</span>
-                <Badge tone="info">{data?.generator ?? 'rules-v1'}</Badge>
+                <Badge tone="info">{data?.generator ?? 'rules'}</Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span>{t('ins.aiProvider')}</span>
-                <Badge>{t('ins.notConfigured')}</Badge>
+                {data?.ai ? (
+                  <Badge tone="pos">
+                    <Sparkles className="me-1 inline h-3 w-3" aria-hidden />
+                    {t('ins.aiOn')}
+                  </Badge>
+                ) : (
+                  <Badge>{t('ins.notConfigured')}</Badge>
+                )}
               </div>
-              <p>
-                {t('ins.engineDesc')}
-              </p>
+              {data?.fallback_reason && (
+                <p className="rounded-md border border-warn/25 bg-warn/5 p-2 text-warn">
+                  {t('ins.aiFallback', { reason: data.fallback_reason })}
+                </p>
+              )}
+              <p>{data?.ai ? t('ins.engineDescAi') : t('ins.engineDesc')}</p>
               <p>
                 {t('ins.engineArch')}
               </p>

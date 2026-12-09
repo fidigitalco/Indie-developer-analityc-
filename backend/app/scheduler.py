@@ -1,0 +1,61 @@
+"""In-process background jobs: daily live sync, FX refresh, anomaly alerts and weekly digests.
+
+Runs inside the API process (asyncio task started in the FastAPI lifespan), checking every
+``TICK_SECONDS`` what is due. Blocking work runs in a worker thread with its own DB session.
+Run exactly one API worker when the scheduler is enabled (the Docker image does), or set
+``SCHEDULER_ENABLED=false`` and call ``python -m app.cli sync`` from cron instead.
+"""
+
+import asyncio
+import logging
+from datetime import date
+
+from sqlalchemy import select
+
+from app.config import get_settings
+from app.db import SessionLocal
+from app.models import Workspace
+
+log = logging.getLogger(__name__)
+TICK_SECONDS = 15 * 60
+
+
+def run_jobs_once() -> dict:
+    """One scheduler pass (also used by the CLI). Every job is independent and failure-tolerant."""
+    from app.currency import latest_rate_day, refresh_rates
+    from app.services.notify import check_anomalies, send_weekly_digest
+    from app.services.sync import sync_all_due
+
+    cfg = get_settings()
+    report = {"fx": None, "synced": 0, "failed": 0, "alerts": 0, "digests": 0}
+    with SessionLocal() as db:
+        if cfg.fx_refresh_enabled and latest_rate_day(db) != date.today():
+            try:
+                report["fx"] = refresh_rates(db)
+            except Exception as e:  # noqa: BLE001 - network may be unavailable; retried next tick
+                db.rollback()
+                log.warning("FX refresh failed: %s", e)
+        runs = sync_all_due(db)
+        report["synced"] = sum(r.status == "succeeded" for r in runs)
+        report["failed"] = sum(r.status == "failed" for r in runs)
+        for ws in db.scalars(select(Workspace)).all():
+            try:
+                if any(r.status == "succeeded" for r in runs):
+                    report["alerts"] += check_anomalies(db, ws)
+                report["digests"] += int(send_weekly_digest(db, ws))
+            except Exception:  # noqa: BLE001
+                db.rollback()
+                log.exception("notification jobs failed for workspace %s", ws.id)
+    return report
+
+
+async def scheduler_loop() -> None:
+    await asyncio.sleep(5)  # let startup finish
+    while True:
+        try:
+            report = await asyncio.to_thread(run_jobs_once)
+            if report["synced"] or report["failed"] or report["fx"]:
+                log.info("scheduler: %s", report)
+        except Exception:  # noqa: BLE001
+            log.exception("scheduler pass failed")
+        await asyncio.sleep(TICK_SECONDS)

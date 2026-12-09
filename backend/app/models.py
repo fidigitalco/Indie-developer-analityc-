@@ -13,6 +13,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -40,6 +41,8 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    language: Mapped[str | None] = mapped_column(String(8), nullable=True)  # UI language, used for e-mails
+    last_digest_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -116,6 +119,55 @@ class Integration(Base):
     sync_runs: Mapped[list["SyncRun"]] = relationship(
         back_populates="integration", cascade="all, delete-orphan", order_by="SyncRun.id.desc()"
     )
+    credential: Mapped["IntegrationCredential | None"] = relationship(
+        back_populates="integration", cascade="all, delete-orphan", uselist=False
+    )
+    app_links: Mapped[list["AppLink"]] = relationship(
+        back_populates="integration", cascade="all, delete-orphan", order_by="AppLink.id"
+    )
+
+
+class IntegrationCredential(Base):
+    """Encrypted credentials for a live integration. ``public`` holds the non-secret fields only."""
+
+    __tablename__ = "integration_credentials"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    integration_id: Mapped[int] = mapped_column(
+        ForeignKey("integrations.id", ondelete="CASCADE"), unique=True
+    )
+    ciphertext: Mapped[str] = mapped_column(Text)
+    public: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+    integration: Mapped[Integration] = relationship(back_populates="credential")
+
+
+class AppLink(Base):
+    """Maps a provider's app identifier (SKU, package name, AdMob app id, …) to an application."""
+
+    __tablename__ = "app_links"
+    __table_args__ = (UniqueConstraint("integration_id", "external_ref"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    integration_id: Mapped[int] = mapped_column(ForeignKey("integrations.id", ondelete="CASCADE"), index=True)
+    external_ref: Mapped[str] = mapped_column(String(200))
+    external_name: Mapped[str] = mapped_column(String(160), default="")
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+
+    integration: Mapped[Integration] = relationship(back_populates="app_links")
+
+
+class FxRate(Base):
+    """Daily reference rate: units of ``currency`` per 1 EUR (ECB convention)."""
+
+    __tablename__ = "fx_rates"
+    __table_args__ = (UniqueConstraint("day", "currency"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    currency: Mapped[str] = mapped_column(String(3))
+    per_eur: Mapped[float] = mapped_column(Float)
 
 
 class SyncRun(Base):
@@ -125,7 +177,8 @@ class SyncRun(Base):
     integration_id: Mapped[int] = mapped_column(ForeignKey("integrations.id", ondelete="CASCADE"), index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="succeeded")
+    status: Mapped[str] = mapped_column(String(20), default="succeeded")  # succeeded | failed
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     records_received: Mapped[int] = mapped_column(Integer, default=0)
     records_inserted: Mapped[int] = mapped_column(Integer, default=0)
     duplicates_skipped: Mapped[int] = mapped_column(Integer, default=0)

@@ -5,24 +5,40 @@ from sqlalchemy import select
 
 from app.api.deps import DB, WS
 from app.demo.profiles import STORE_PROVIDER
-from app.models import Application
+from app.models import Application, AppLink, Integration
 from app.periods import Period
-from app.repositories.metrics import Scope, active_providers
+from app.repositories.metrics import Scope, active_providers, demo_providers
 from app.schemas import ApplicationCreate, ApplicationOut, ApplicationUpdate
 from app.services.analytics import load_revenue, load_subscriptions
 
 router = APIRouter(prefix="/api/applications", tags=["applications"])
 
 
-def _to_out(db, ws, app: Application, providers: frozenset[str]) -> ApplicationOut:
+def _live_status(db, app: Application) -> str:
+    statuses = set(
+        db.scalars(
+            select(Integration.status)
+            .join(AppLink, AppLink.integration_id == Integration.id)
+            .where(AppLink.application_id == app.id)
+        )
+    )
+    if "connected" in statuses:
+        return "connected"
+    return "error" if "error" in statuses else "not_connected"
+
+
+def _to_out(
+    db, ws, app: Application, providers: frozenset[str], demo: frozenset[str] = frozenset()
+) -> ApplicationOut:
     if app.demo_profile:
         used = {STORE_PROVIDER[s] for s in app.demo_profile.get("stores", {})}
         status = "demo" if used & providers else "not_connected"
     else:
-        # No live integrations exist yet, so user-created apps cannot be connected.
-        status = "not_connected"
+        status = _live_status(db, app)
     p = Period(date.today() - timedelta(days=29), date.today())
-    scope = Scope(workspace_id=ws.id, providers=providers, app_id=app.id)
+    scope = Scope(
+        workspace_id=ws.id, providers=providers, app_id=app.id, currency=ws.currency, demo_providers=demo
+    )
     revenue = load_revenue(db, scope, p).total.gross if status != "not_connected" else 0
     subs = load_subscriptions(db, scope, Period(p.end, p.end)).active_end if status != "not_connected" else 0
     return ApplicationOut(
@@ -51,9 +67,9 @@ def _get(db, ws, app_id: int) -> Application:
 
 @router.get("", response_model=list[ApplicationOut])
 def list_applications(db: DB, ws: WS):
-    providers = active_providers(db, ws.id)
+    providers, demo = active_providers(db, ws.id), demo_providers(db, ws.id)
     apps = db.scalars(select(Application).where(Application.workspace_id == ws.id).order_by(Application.id))
-    return [_to_out(db, ws, a, providers) for a in apps]
+    return [_to_out(db, ws, a, providers, demo) for a in apps]
 
 
 @router.post("", response_model=ApplicationOut, status_code=201)

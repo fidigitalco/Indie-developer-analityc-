@@ -1,16 +1,20 @@
+import asyncio
 import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 from app.api import analytics, applications, auth, integrations, settings
 from app.config import get_settings
+from app.csrf import OriginCheckMiddleware
 from app.db import SessionLocal, engine
 from app.migrate import upgrade_database
 from app.models import Notification
-from app.security import OriginCheckMiddleware
 
 
 def _backfill_notification_templates() -> None:
@@ -48,7 +52,14 @@ def init_db() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    task = None
+    if get_settings().scheduler_enabled:
+        from app.scheduler import scheduler_loop
+
+        task = asyncio.create_task(scheduler_loop())
     yield
+    if task is not None:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -73,7 +84,27 @@ def create_app() -> FastAPI:
     )
     for r in (auth.router, settings.router, applications.router, integrations.router, analytics.router):
         app.include_router(r)
+    if cfg.static_dir:
+        _mount_frontend(app, Path(cfg.static_dir))
     return app
+
+
+def _mount_frontend(app: FastAPI, root: Path) -> None:
+    """Serve the built single-page app; unknown non-API paths fall back to index.html."""
+    root = root.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        raise RuntimeError(f"STATIC_DIR {root} has no index.html; build the frontend first")
+    app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(status_code=404)
+        file = (root / path).resolve()
+        if path and file.is_file() and file.is_relative_to(root):
+            return FileResponse(file)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

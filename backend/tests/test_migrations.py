@@ -9,6 +9,8 @@ import app.models  # noqa: F401
 from app.db import Base
 from app.migrate import alembic_config, upgrade_database
 
+HEAD = "0003_live_integrations"
+
 
 def _engine(tmp_path, name="test.db"):
     return create_engine(f"sqlite:///{tmp_path / name}")
@@ -65,17 +67,17 @@ def _legacy_db(engine, with_notification_templates: bool = True) -> None:
 def test_fresh_database_matches_models(tmp_path):
     engine = _engine(tmp_path)
     upgrade_database(engine)
-    assert _version(engine) == "0002_auth"
+    assert _version(engine) == HEAD
     assert _diff(engine) == []
     upgrade_database(engine)  # idempotent
-    assert _version(engine) == "0002_auth"
+    assert _version(engine) == HEAD
 
 
 def test_pre_alembic_database_is_upgraded_without_data_loss(tmp_path):
     engine = _engine(tmp_path)
     _legacy_db(engine)
     upgrade_database(engine)
-    assert _version(engine) == "0002_auth"
+    assert _version(engine) == HEAD
     assert _diff(engine) == []
     with engine.connect() as c:
         assert c.execute(text("SELECT workspace_id, user_id, role FROM workspace_members")).all() == [
@@ -110,3 +112,23 @@ def test_auth_migration_can_be_rolled_back(tmp_path):
     assert "sessions" not in tables and "workspace_members" not in tables
     upgrade_database(engine)
     assert _diff(engine) == []
+
+
+def test_integrations_branch_database_is_upgraded(tmp_path):
+    """A deployment of the pre-auth integrations branch: its tables were made by create_all."""
+    engine = _engine(tmp_path)
+    _legacy_db(engine)
+    with engine.begin() as conn:
+        # Exactly what create_all did on that branch for the tables it added.
+        for name in ("integration_credentials", "app_links", "fx_rates"):
+            Base.metadata.tables[name].create(conn)
+        conn.execute(text("INSERT INTO fx_rates (day, currency, per_eur) VALUES ('2026-12-01', 'USD', 1.05)"))
+        conn.execute(text("ALTER TABLE sync_runs ADD COLUMN error TEXT"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN language VARCHAR(8)"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN last_digest_on DATE"))
+    upgrade_database(engine)
+    assert _version(engine) == HEAD
+    assert _diff(engine) == []
+    with engine.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM fx_rates")).scalar() == 1
+        assert c.execute(text("SELECT COUNT(*) FROM workspace_members")).scalar() == 1
