@@ -30,9 +30,18 @@ Open `http://<server>:8000`. Data (SQLite) is stored in the `devpulse-data` volu
 | `SEED_DEMO_DATA` | `true` | Fills a new workspace with clearly labelled demo data. Set `false` for an empty workspace. |
 | `STATIC_DIR` | `/app/static` | Folder with the built frontend. Leave empty to run the API only. |
 | `CORS_ORIGINS` | empty | Only needed if the frontend is hosted on a different origin. |
+| `DEVPULSE_SECRET_KEY` | empty | Fernet key for stored credentials. Set it (and back it up); otherwise a key is generated in `SECRET_KEY_FILE`. |
+| `SECRET_KEY_FILE` | `/data/secret.key` | Used only when `DEVPULSE_SECRET_KEY` is empty. Lives on the data volume. |
+| `SCHEDULER_ENABLED` | `true` | Daily sync, exchange rates, alerts and digest inside the container. Keep a single replica/worker. |
+| `SYNC_INTERVAL_HOURS` | `24` | How often each live integration is synced. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`, `SMTP_SSL` | empty | Optional e-mail delivery. |
+| `INSIGHTS_PROVIDER`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | `rules` | Set `anthropic` and a key for AI insights (paid API). |
+
+The full list with comments is in `backend/.env.example`.
 
 ## Before exposing it publicly
 
-This MVP has **no authentication**: anyone who can open the URL can see and change the workspace. That is fine for a
-demo with sample data. Do not connect real accounts until sign-in is added, or put the site behind the platform's
-basic-auth / access protection.
+This MVP has **no authentication**: anyone who can open the URL can see and change the workspace and connect or
+disconnect integrations. Stored credentials are encrypted and never sent back to the browser, but someone with access
+could still trigger syncs or replace them. That is fine for a demo with sample data. Before connecting real accounts,
+put the site behind the platform's basic-auth / access protection (or add sign-in), and set `DEVPULSE_SECRET_KEY`.

@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Bell, Building2, Languages, Monitor, Moon, Palette, RotateCcw, Sun, Trash2, User as UserIcon, UserCog } from 'lucide-react'
+import { Bell, Building2, Languages, Mail, Monitor, Moon, Palette, RefreshCw, RotateCcw, Sun, Trash2, User as UserIcon, UserCog } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -14,6 +14,7 @@ import { useWorkspace } from '@/context/WorkspaceContext'
 import { useT } from '@/i18n/I18nProvider'
 import type { MessageKey } from '@/i18n/locales/en'
 import { api } from '@/lib/api'
+import { formatDate } from '@/lib/format'
 import { applyTheme } from '@/lib/theme'
 import type { NotificationPrefs, SettingsPayload, Theme } from '@/lib/types'
 
@@ -206,7 +207,7 @@ function WorkspaceTab({ settings }: { settings: SettingsPayload }) {
 }
 
 function PreferencesTab({ settings }: { settings: SettingsPayload }) {
-  const { setUser, setWorkspace } = useWorkspace()
+  const { setUser, setWorkspace, reloadSettings } = useWorkspace()
   const toast = useToast()
   const [savingTheme, setSavingTheme] = useState<Theme | null>(null)
   const { t, lang, languages, setLanguage } = useT()
@@ -225,6 +226,7 @@ function PreferencesTab({ settings }: { settings: SettingsPayload }) {
     }
   }
 
+  const [refreshing, setRefreshing] = useState(false)
   const setCurrency = async (currency: string) => {
     try {
       setWorkspace(await api.updateWorkspace({ currency }))
@@ -291,6 +293,26 @@ function PreferencesTab({ settings }: { settings: SettingsPayload }) {
             ))}
           </Select>
         </Field>
+        <Button
+          size="sm"
+          className="mt-3"
+          loading={refreshing}
+          icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+          onClick={async () => {
+            setRefreshing(true)
+            try {
+              const r = await api.refreshFx()
+              toast(t('set.ratesUpdated', { date: r.latest ? formatDate(r.latest, true) : '—' }))
+              await reloadSettings()
+            } catch (e) {
+              toast((e as Error).message, 'error')
+            } finally {
+              setRefreshing(false)
+            }
+          }}
+        >
+          {t('set.refreshRates')}
+        </Button>
       </Section>
     </div>
   )
@@ -316,8 +338,43 @@ function NotificationsTab({ settings }: { settings: SettingsPayload }) {
     }
   }
 
+  const [sending, setSending] = useState(false)
+  const email = settings.features.email
+
   return (
     <Section title={t('set.emailNotif')} description={t('set.emailNotifDesc')}>
+      <div
+        className={clsx(
+          'mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-xs',
+          email ? 'border-pos/25 bg-pos/5' : 'border-warn/25 bg-warn/5',
+        )}
+      >
+        <p className="flex min-w-0 flex-1 items-start gap-2 text-muted">
+          <Mail className={clsx('mt-px h-3.5 w-3.5 shrink-0', email ? 'text-pos' : 'text-warn')} aria-hidden />
+          <span>
+            {email ? t('set.emailOn') : t('set.emailOff')} {t('set.emailLanguage')}
+          </span>
+        </p>
+        {email && (
+          <Button
+            size="sm"
+            loading={sending}
+            onClick={async () => {
+              setSending(true)
+              try {
+                const r = await api.testEmail()
+                toast(t('set.testEmailSent', { email: r.sent_to }))
+              } catch (e) {
+                toast((e as Error).message, 'error')
+              } finally {
+                setSending(false)
+              }
+            }}
+          >
+            {t('set.testEmail')}
+          </Button>
+        )}
+      </div>
       <div className="divide-y divide-border">
         {NOTIF.map((k) => (
           <Toggle

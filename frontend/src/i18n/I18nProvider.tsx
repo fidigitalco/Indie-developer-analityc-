@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api } from '@/lib/api'
 import { setFormatLocale, setFormatStrings } from '@/lib/format'
 import { detectLanguage, findLanguage, LANGUAGES, STORAGE_KEY, type Language } from './languages'
 import en, { type MessageKey, type Messages } from './locales/en'
+
+const SYNCED_KEY = 'devpulse.lang.synced'
 
 type Params = Record<string, string | number>
 
@@ -96,6 +99,25 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
+  }, [lang])
+
+  // Tell the server, so e-mails and AI insights use the same language. Best effort, once per change.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(SYNCED_KEY) === lang.code) return
+    } catch {
+      /* ignore */
+    }
+    api
+      .updateMe({ language: lang.code })
+      .then(() => {
+        try {
+          localStorage.setItem(SYNCED_KEY, lang.code)
+        } catch {
+          /* ignore */
+        }
+      })
+      .catch(() => undefined)
   }, [lang])
 
   if (!ready) return null

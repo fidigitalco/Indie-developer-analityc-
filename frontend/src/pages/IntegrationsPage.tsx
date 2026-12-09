@@ -1,19 +1,22 @@
 import { clsx } from 'clsx'
-import { ExternalLink, Info, KeyRound, Link2Off, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
+import { AlertTriangle, CalendarClock, ExternalLink, Info, KeyRound, Link2Off, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge, StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { Field, Input, Select } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
+import { Segmented } from '@/components/ui/Segmented'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/context/ToastContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useApi } from '@/hooks/useApi'
 import { useT } from '@/i18n/I18nProvider'
 import { api } from '@/lib/api'
-import { formatNumber, timeAgo } from '@/lib/format'
-import type { Integration } from '@/lib/types'
+import { formatDateTime, formatNumber, timeAgo } from '@/lib/format'
+import type { Application, Integration } from '@/lib/types'
 
 // Neutral monograms: DevPulse does not use third-party trademarks or logos.
 const MONOGRAM: Record<string, { text: string; color: string }> = {
@@ -27,8 +30,15 @@ const MONOGRAM: Record<string, { text: string; color: string }> = {
 export default function IntegrationsPage() {
   const { dataVersion, invalidate } = useWorkspace()
   const { data, error, loading, reload } = useApi(api.integrations, [dataVersion])
+  const apps = useApi(api.applications, [dataVersion])
   const [connecting, setConnecting] = useState<Integration | null>(null)
   const { t } = useT()
+  const ownApps = (apps.data ?? []).filter((a) => !a.is_demo)
+  const changed = () => {
+    reload()
+    apps.reload()
+    invalidate()
+  }
 
   return (
     <>
@@ -53,11 +63,9 @@ export default function IntegrationsPage() {
                 <IntegrationCard
                   key={i.provider}
                   integration={i}
+                  apps={ownApps}
                   onConnect={() => setConnecting(i)}
-                  onChanged={() => {
-                    reload()
-                    invalidate()
-                  }}
+                  onChanged={changed}
                 />
               ))}
         </div>
@@ -66,28 +74,41 @@ export default function IntegrationsPage() {
       <ConnectModal
         integration={connecting}
         onClose={() => setConnecting(null)}
-        onEnabled={() => {
+        onDone={() => {
           setConnecting(null)
-          reload()
-          invalidate()
+          changed()
         }}
       />
     </>
   )
 }
 
-function IntegrationCard({ integration: i, onConnect, onChanged }: { integration: Integration; onConnect: () => void; onChanged: () => void }) {
+function IntegrationCard({
+  integration: i,
+  apps,
+  onConnect,
+  onChanged,
+}: {
+  integration: Integration
+  apps: Application[]
+  onConnect: () => void
+  onChanged: () => void
+}) {
   const toast = useToast()
   const [busy, setBusy] = useState<'sync' | 'disconnect' | null>(null)
+  const [confirm, setConfirm] = useState(false)
   const { t, tx } = useT()
   const m = MONOGRAM[i.provider] ?? { text: i.display_name.slice(0, 2).toUpperCase(), color: '#71717a' }
-  const active = i.status === 'demo' || i.status === 'connected'
+  const active = i.status === 'demo' || i.status === 'connected' || i.status === 'error'
+  const live = i.has_credentials
 
-  const run = async (kind: 'sync' | 'disconnect') => {
-    setBusy(kind)
+  const sync = async () => {
+    setBusy('sync')
     try {
-      const res = kind === 'sync' ? await api.sync(i.provider) : await api.disconnect(i.provider)
-      if (kind === 'sync' && res.last_sync) {
+      const res = await api.sync(i.provider)
+      if (res.status === 'error' && res.last_error) {
+        toast(t('int.syncFailed', { name: i.display_name, error: res.last_error }), 'error')
+      } else if (res.last_sync) {
         toast(
           t('int.syncResult', {
             name: i.display_name,
@@ -95,12 +116,35 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
             dupes: formatNumber(res.last_sync.duplicates_skipped),
           }),
         )
-      } else toast(t('int.disconnected', { name: i.display_name }))
+      }
       onChanged()
     } catch (e) {
       toast((e as Error).message, 'error')
     } finally {
       setBusy(null)
+    }
+  }
+
+  const disconnect = async () => {
+    setBusy('disconnect')
+    try {
+      await api.disconnect(i.provider)
+      toast(t('int.disconnected', { name: i.display_name }))
+      onChanged()
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const relink = async (linkId: number, appId: number) => {
+    try {
+      await api.relink(i.provider, linkId, appId)
+      toast(t('int.linkSaved'))
+      onChanged()
+    } catch (e) {
+      toast((e as Error).message, 'error')
     }
   }
 
@@ -126,7 +170,23 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
         {i.capabilities.map((c) => (
           <Badge key={c}>{tx(`cap.${c}`, c)}</Badge>
         ))}
+        {live && (
+          <Badge tone="pos">
+            <Lock className="me-1 inline h-2.5 w-2.5" aria-hidden />
+            {t('int.stored')}
+          </Badge>
+        )}
       </div>
+
+      {i.status === 'error' && i.last_error && (
+        <div className="mx-4 mt-3 flex gap-2 rounded-md border border-neg/25 bg-neg/5 p-2.5 text-xs text-muted" role="status">
+          <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-neg" aria-hidden />
+          <p className="min-w-0 break-words">
+            <span className="font-medium text-fg">{t('int.syncFailedTitle')}.</span> {i.last_error}
+          </p>
+        </div>
+      )}
+
       <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border px-4 py-3 text-xs">
         <div>
           <dt className="text-subtle">{t('int.lastSync')}</dt>
@@ -135,7 +195,7 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
         <div>
           <dt className="text-subtle">{t('int.lastResult')}</dt>
           <dd className="mt-0.5 text-fg">
-            {active && i.last_sync ? (
+            {active && i.last_sync && i.last_sync.status !== 'failed' ? (
               <span title={t('int.received', { count: formatNumber(i.last_sync.records_received) })}>
                 {t('int.newCount', { count: formatNumber(i.last_sync.records_inserted) })}
                 {i.last_sync.duplicates_skipped > 0 && (
@@ -147,20 +207,76 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
             )}
           </dd>
         </div>
+        {live && (
+          <div className="col-span-2">
+            <dt className="flex items-center gap-1 text-subtle">
+              <CalendarClock className="h-3 w-3" aria-hidden /> {t('int.nextSync')}
+            </dt>
+            <dd className="mt-0.5 text-fg">{i.next_sync_at ? formatDateTime(i.next_sync_at) : t('int.autoSyncOff')}</dd>
+          </div>
+        )}
+        {live &&
+          Object.entries(i.public_credentials).map(([k, v]) => (
+            <div key={k} className="min-w-0">
+              <dt className="text-subtle">{tx(`cred.${k}`, k)}</dt>
+              <dd className="mt-0.5 truncate font-mono text-[11px] text-fg" title={v}>
+                {v}
+              </dd>
+            </div>
+          ))}
       </dl>
+
+      {live && i.app_links.length > 0 && (
+        <div className="border-t border-border px-4 py-3 text-xs">
+          <h3 className="font-medium text-fg">{t('int.apps')}</h3>
+          <p className="mb-2 mt-0.5 text-subtle">{t('int.appsHelp')}</p>
+          <ul className="space-y-1.5">
+            {i.app_links.map((l) => (
+              <li key={l.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate" title={l.external_ref}>
+                  {l.external_name || l.external_ref}
+                </span>
+                <span className="w-40 shrink-0">
+                  <Select
+                    aria-label={t('int.linkTo', { name: l.external_name || l.external_ref })}
+                    value={l.application_id}
+                    onChange={(e) => relink(l.id, Number(e.target.value))}
+                    className="h-7 text-xs"
+                  >
+                    {!apps.some((a) => a.id === l.application_id) && (
+                      <option value={l.application_id}>{l.application_name}</option>
+                    )}
+                    {apps.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </Select>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
         {active ? (
           <>
-            <Button size="sm" loading={busy === 'sync'} disabled={!!busy} icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />} onClick={() => run('sync')}>
+            <Button size="sm" loading={busy === 'sync'} disabled={!!busy} icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden />} onClick={sync}>
               {t('int.syncNow')}
             </Button>
+            {live && (
+              <Button size="sm" variant="ghost" disabled={!!busy} icon={<KeyRound className="h-3.5 w-3.5" aria-hidden />} onClick={onConnect}>
+                {t('int.updateCreds')}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
               loading={busy === 'disconnect'}
               disabled={!!busy}
               icon={<Link2Off className="h-3.5 w-3.5" aria-hidden />}
-              onClick={() => run('disconnect')}
+              onClick={() => (live ? setConfirm(true) : disconnect())}
             >
               {t('int.disconnect')}
             </Button>
@@ -180,74 +296,171 @@ function IntegrationCard({ integration: i, onConnect, onChanged }: { integration
           <span className="sr-only">{t('common.opensNewTab')}</span>
         </a>
       </div>
+      <ConfirmDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title={t('int.disconnectTitle', { name: i.display_name })}
+        description={t('int.disconnectBody')}
+        confirmLabel={t('int.disconnect')}
+        onConfirm={async () => {
+          await api.disconnect(i.provider)
+          toast(t('int.disconnected', { name: i.display_name }))
+          setConfirm(false)
+          onChanged()
+        }}
+      />
     </Card>
   )
 }
 
-function ConnectModal({ integration: i, onClose, onEnabled }: { integration: Integration | null; onClose: () => void; onEnabled: () => void }) {
+type Mode = 'live' | 'demo'
+
+function ConnectModal({ integration: i, onClose, onDone }: { integration: Integration | null; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
-  const [busy, setBusy] = useState(false)
   const { t, tx } = useT()
+  const [mode, setMode] = useState<Mode>('live')
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const canDemo = !!i && !i.has_credentials
+
+  const close = () => {
+    setValues({})
+    setError(null)
+    setMode('live')
+    onClose()
+  }
+
+  const submitLive = async (e?: FormEvent) => {
+    e?.preventDefault()
+    if (!i) return
+    const missing = i.credential_fields.find((f) => !f.optional && !(values[f.key] ?? '').trim())
+    if (missing) {
+      setError(t('int.required', { field: tx(`cred.${missing.key}`, missing.label) }))
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api.connect(i.provider, values)
+      setValues({}) // drop secrets from memory as soon as the server has them
+      if (res.status === 'error' && res.last_error) {
+        toast(t('int.syncFailed', { name: i.display_name, error: res.last_error }), 'error')
+      } else {
+        toast(t('int.connected', { name: i.display_name }))
+      }
+      setMode('live')
+      onDone()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const enableDemo = async () => {
+    if (!i) return
+    setBusy(true)
+    try {
+      await api.enableDemo(i.provider)
+      toast(t('int.demoEnabled', { name: i.display_name }))
+      setMode('live')
+      onDone()
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const effective: Mode = canDemo ? mode : 'live'
+
   return (
     <Modal
       open={!!i}
-      onClose={onClose}
-      title={i ? t('int.connectTitle', { name: i.display_name }) : t('int.connect')}
+      onClose={close}
+      size="lg"
+      title={i ? t(i.has_credentials ? 'int.updateCreds' : 'int.connectTitle', { name: i.display_name }) : t('int.connect')}
       description={i ? tx(`provider.${i.provider}.desc`, i.description) : undefined}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button
-            variant="primary"
-            loading={busy}
-            data-autofocus
-            onClick={async () => {
-              if (!i) return
-              setBusy(true)
-              try {
-                await api.enableDemo(i.provider)
-                toast(t('int.demoEnabled', { name: i.display_name }))
-                onEnabled()
-              } catch (e) {
-                toast((e as Error).message, 'error')
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            {t('int.useDemo')}
-          </Button>
+          <Button onClick={close}>{t('common.cancel')}</Button>
+          {effective === 'live' ? (
+            <Button variant="primary" loading={busy} onClick={() => submitLive()} icon={<Lock className="h-3.5 w-3.5" aria-hidden />}>
+              {t('int.connectLive')}
+            </Button>
+          ) : (
+            <Button variant="primary" loading={busy} onClick={enableDemo}>
+              {t('int.useDemo')}
+            </Button>
+          )}
         </>
       }
     >
       {i && (
         <div className="space-y-4 text-xs leading-relaxed">
-          <div className="flex gap-3 rounded-md border border-warn/25 bg-warn/5 p-3 text-muted">
-            <Lock className="mt-px h-4 w-4 shrink-0 text-warn" aria-hidden />
-            <p>
-              <span className="font-medium text-fg">{t('int.liveLater')}</span> {t('int.liveLaterBody', { name: i.display_name })}
-            </p>
-          </div>
-          <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-fg">
-              <KeyRound className="h-3.5 w-3.5 text-subtle" aria-hidden /> {t('int.needs')}
-            </h3>
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {i.credential_fields.map((f) => (
-                <li key={f.key} className="flex items-start justify-between gap-4 px-3 py-2">
-                  <span>
-                    <span className="block text-fg">{tx(`cred.${f.key}`, f.label)}</span>
-                    <span className="block text-subtle">{tx(`cred.${f.key}.help`, f.help)}</span>
-                  </span>
-                  {f.secret && <Badge tone="neutral">{t('common.secret')}</Badge>}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <p className={clsx('flex gap-2 text-subtle')}>
-            <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-pos" aria-hidden />
-            {t('int.secretsNote')}
-          </p>
+          {canDemo && (
+            <Segmented
+              label={t('int.connect')}
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'live', label: t('int.modeLive') },
+                { value: 'demo', label: t('int.modeDemo') },
+              ]}
+            />
+          )}
+
+          {effective === 'demo' ? (
+            <p className="rounded-md border border-warn/25 bg-warn/5 p-3 text-muted">{t('int.demoHint')}</p>
+          ) : (
+            <form onSubmit={submitLive} className="space-y-3" autoComplete="off">
+              <h3 className="flex items-center gap-1.5 text-[13px] font-medium text-fg">
+                <KeyRound className="h-3.5 w-3.5 text-subtle" aria-hidden /> {t('int.needs')}
+              </h3>
+              {i.credential_fields.map((f, n) => {
+                const id = `cred-${i.provider}-${f.key}`
+                const label = tx(`cred.${f.key}`, f.label) + (f.optional ? ` (${t('int.optional')})` : '')
+                const common = {
+                  id,
+                  name: f.key,
+                  value: values[f.key] ?? '',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  'data-autofocus': n === 0 ? true : undefined,
+                  placeholder: !f.secret ? (i.public_credentials[f.key] ?? '') : '',
+                  onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [f.key]: e.target.value })),
+                }
+                return (
+                  <Field key={f.key} label={label} htmlFor={id} hint={tx(`cred.${f.key}.help`, f.help)}>
+                    {f.multiline ? (
+                      <textarea
+                        {...common}
+                        rows={5}
+                        className={clsx(
+                          'w-full rounded-md border border-border-strong bg-surface-2 px-2.5 py-2 font-mono text-[11px] text-fg',
+                          'placeholder:text-subtle focus:border-accent/70 focus:outline-none focus:ring-2 focus:ring-accent/20',
+                        )}
+                      />
+                    ) : (
+                      <Input {...common} type={f.secret ? 'password' : 'text'} className={f.secret ? 'font-mono' : undefined} />
+                    )}
+                  </Field>
+                )
+              })}
+              {error && (
+                <p className="rounded-md border border-neg/25 bg-neg/5 p-2.5 text-neg" role="alert">
+                  {error}
+                </p>
+              )}
+              <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
+              <p className="flex gap-2 text-subtle">
+                <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-pos" aria-hidden />
+                {t('int.secretsNote')}
+              </p>
+              <p className="text-subtle">{t('int.liveNote')}</p>
+            </form>
+          )}
         </div>
       )}
     </Modal>

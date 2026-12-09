@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { AlertTriangle, ArrowRight, Info, TrendingDown, TrendingUp } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Info, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useT } from '@/i18n/I18nProvider'
 import { useInsightText } from '@/i18n/labels'
@@ -24,7 +24,15 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-[13px] font-medium leading-snug text-fg">{text.title}</h3>
+          <h3 className="text-[13px] font-medium leading-snug text-fg">
+            {text.title}
+            {insight.id.startsWith('ai-') && (
+              <span className="ms-1.5 inline-flex items-center gap-0.5 rounded border border-accent/30 bg-accent/10 px-1 align-middle text-2xs font-medium text-accent">
+                <Sparkles className="h-2.5 w-2.5" aria-hidden />
+                {t('ins.aiBadge')}
+              </span>
+            )}
+          </h3>
           {insight.metric_value && (
             <span className="shrink-0 text-end">
               <span className="block text-[13px] font-semibold tabular text-fg">{insight.metric_value}</span>

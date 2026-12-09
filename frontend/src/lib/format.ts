@@ -111,6 +111,13 @@ export function formatRange(start: string, end: string) {
   return fmt.formatRange(parseDate(start), parseDate(end))
 }
 
+export function formatDateTime(iso: string) {
+  const d = new Date(iso)
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d)
+  if (!namedMonths) return `${numericDate(d, true)} ${time}`
+  return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(d)}, ${time}`
+}
+
 export function timeAgo(iso: string | null) {
   if (!iso) return '—'
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))

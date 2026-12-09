@@ -19,6 +19,7 @@ export interface User {
   email: string
   theme: Theme
   notification_prefs: NotificationPrefs
+  language: string | null
 }
 
 export interface Workspace {
@@ -37,10 +38,18 @@ export interface Currency {
   supported: boolean
 }
 
+export interface ServerFeatures {
+  email: boolean
+  ai_insights: boolean
+  scheduler: boolean
+  sync_interval_hours: number
+}
+
 export interface SettingsPayload {
   user: User
   workspace: Workspace
   currencies: Currency[]
+  features: ServerFeatures
 }
 
 export interface Application {
@@ -77,6 +86,7 @@ export interface SyncRun {
   records_inserted: number
   duplicates_skipped: number
   is_demo: boolean
+  error: string | null
 }
 
 export interface CredentialField {
@@ -84,6 +94,16 @@ export interface CredentialField {
   label: string
   secret: boolean
   help: string
+  multiline: boolean
+  optional: boolean
+}
+
+export interface AppLink {
+  id: number
+  external_ref: string
+  external_name: string
+  application_id: number
+  application_name: string
 }
 
 export interface Integration {
@@ -98,6 +118,10 @@ export interface Integration {
   last_synced_at: string | null
   last_error: string | null
   last_sync: SyncRun | null
+  has_credentials: boolean
+  public_credentials: Record<string, string>
+  app_links: AppLink[]
+  next_sync_at: string | null
 }
 
 export interface PeriodInfo {
@@ -183,6 +207,8 @@ export interface InsightsResponse {
   period: PeriodInfo
   generator: string
   generator_description: string
+  ai: boolean
+  fallback_reason: string | null
   is_demo: boolean
   insights: Insight[]
 }
