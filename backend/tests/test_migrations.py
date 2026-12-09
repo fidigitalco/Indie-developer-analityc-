@@ -9,7 +9,7 @@ import app.models  # noqa: F401
 from app.db import Base
 from app.migrate import alembic_config, upgrade_database
 
-HEAD = "0003_live_integrations"
+HEAD = "0004_store_analytics"
 
 
 def _engine(tmp_path, name="test.db"):

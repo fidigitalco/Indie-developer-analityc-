@@ -84,6 +84,9 @@ class NormalizedAnalyticsDay:
     active_users: int = 0
     sessions: int = 0
     new_customers: int = 0
+    impressions: int = 0  # App Store product impressions (not ad impressions)
+    page_views: int = 0  # product page views
+    redownloads: int = 0
 
 
 @dataclass(frozen=True)

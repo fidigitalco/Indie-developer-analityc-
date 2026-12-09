@@ -293,6 +293,8 @@ def test_app_store_sales_report_parsing():
     key = _p8()
 
     def handler(req):
+        if req.url.path != "/v1/salesReports":
+            return httpx.Response(403, json={"errors": [{"detail": "Finance key"}]})
         auth = req.headers["authorization"].split()[1]
         claims = pyjwt.decode(auth, options={"verify_signature": False})
         assert claims["aud"] == "appstoreconnect-v1" and claims["iss"] == "issuer"
@@ -318,6 +320,93 @@ def test_app_store_sales_report_parsing():
     assert (
         res.subscriptions[0].active == 50 and res.subscriptions[0].mrr_minor == 8500
     )  # 50 × 20.40 / 12 = 85.00
+    # A key without access to Analytics Reports still syncs sales, and says why the rest is missing.
+    assert any("analytics" in n.lower() for n in res.notes)
+
+
+def _csv_gz(cols, rows) -> bytes:
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=cols, delimiter="\t")
+    w.writeheader()
+    w.writerows(rows)
+    return gzip.compress(buf.getvalue().encode())
+
+
+def test_app_store_analytics_reports(monkeypatch):
+    """Impressions and product page views (Discovery and Engagement), redownloads (Downloads)."""
+    day = TODAY - timedelta(days=3)
+    discovery = _csv_gz(
+        ["Date", "App Apple Identifier", "Event", "Page Type", "Counts", "Unique Counts"],
+        [
+            {"Date": day.isoformat(), "Event": "Impression", "Page Type": "No page", "Counts": "900"},
+            {"Date": day.isoformat(), "Event": "Impression", "Page Type": "Product page", "Counts": "100"},
+            {"Date": day.isoformat(), "Event": "Page view", "Page Type": "Product page", "Counts": "40"},
+            {"Date": day.isoformat(), "Event": "Page view", "Page Type": "Developer page", "Counts": "7"},
+            {"Date": day.isoformat(), "Event": "Tap", "Page Type": "Product page", "Counts": "5"},
+        ],
+    )
+    downloads = _csv_gz(
+        ["Date", "App Apple Identifier", "Download Type", "Counts"],
+        [
+            {"Date": day.isoformat(), "Download Type": "First-time Download", "Counts": "4"},
+            {"Date": day.isoformat(), "Download Type": "Redownload", "Counts": "3"},
+            {"Date": day.isoformat(), "Download Type": "Auto-update", "Counts": "50"},
+        ],
+    )
+    created = []
+
+    def handler(req):
+        path = req.url.path
+        if path == "/v1/salesReports":
+            return httpx.Response(404)
+        if path == "/v1/apps":
+            return httpx.Response(
+                200, json={"data": [{"id": "679", "attributes": {"name": "Save", "sku": "save"}}]}
+            )
+        if path == "/v1/apps/679/analyticsReportRequests":
+            return httpx.Response(
+                200, json={"data": [{"id": "old", "attributes": {"stoppedDueToInactivity": True}}]}
+            )
+        if path == "/v1/analyticsReportRequests" and req.method == "POST":
+            body = json.loads(req.content)
+            assert body["data"]["attributes"]["accessType"] == "ONGOING"
+            assert body["data"]["relationships"]["app"]["data"]["id"] == "679"
+            created.append(body)
+            return httpx.Response(201, json={"data": {"id": "req1"}})
+        if path == "/v1/analyticsReportRequests/req1/reports":
+            return httpx.Response(200, json={"data": [
+                {"id": "r-det", "attributes": {"name": "App Store Discovery and Engagement Detailed"}},
+                {"id": "r-std", "attributes": {"name": "App Store Discovery and Engagement Standard"}},
+                {"id": "r-dl", "attributes": {"name": "App Downloads Standard"}},
+            ]})  # fmt: skip
+        if path in ("/v1/analyticsReports/r-std/instances", "/v1/analyticsReports/r-dl/instances"):
+            assert req.url.params["filter[granularity]"] == "DAILY"
+            rid = path.split("/")[3]
+            return httpx.Response(200, json={"data": [
+                {"id": f"{rid}-new", "attributes": {"processingDate": (day + timedelta(days=1)).isoformat()}},
+                {"id": f"{rid}-old", "attributes": {"processingDate": (day - timedelta(days=60)).isoformat()}},
+            ]})  # fmt: skip
+        if path.startswith("/v1/analyticsReportInstances/") and path.endswith("/segments"):
+            inst = path.split("/")[3]
+            assert not inst.endswith("-old"), "instances before the sync window are not downloaded"
+            return httpx.Response(
+                200, json={"data": [{"attributes": {"url": f"https://files.example/{inst}.csv.gz"}}]}
+            )
+        if req.url.host == "files.example":
+            assert "authorization" not in req.headers
+            return httpx.Response(200, content=discovery if "r-std" in path else downloads)
+        raise AssertionError(f"unexpected request {req.method} {req.url}")
+
+    adapter = AppStoreConnectAdapter()
+    creds = adapter.clean_credentials(
+        {"issuer_id": "i", "key_id": "K", "private_key": _p8(), "vendor_number": "8"}
+    )
+    res = adapter.fetch(creds, day - timedelta(days=5), TODAY, mock_client(handler))
+    assert len(created) == 1 and any("1-2 days" in n for n in res.notes)
+    (row,) = [a for a in res.analytics if a.day == day]
+    assert row.application_ref == "asc:save"
+    assert (row.impressions, row.page_views, row.redownloads, row.downloads) == (1000, 40, 3, 0)
+    assert res.apps["asc:save"].name == "Save"
 
 
 def test_app_store_rejects_bad_key():
@@ -327,6 +416,58 @@ def test_app_store_rejects_bad_key():
         AppStoreConnectAdapter().clean_credentials(
             {"issuer_id": "i", "key_id": "k", "private_key": "nope", "vendor_number": "1"}
         )
+
+
+def test_app_store_cleans_copied_labels_and_explains_issuer_mistakes():
+    from app.integrations.base import InvalidCredentials
+
+    base = {"issuer_id": "57246542-96fe-1a63-e053-0824d011072a", "key_id": "K", "private_key": _p8()}
+    creds = AppStoreConnectAdapter().clean_credentials({**base, "vendor_number": "Vendor # 94675628"})
+    assert creds["vendor_number"] == "94675628"
+    with pytest.raises(InvalidCredentials, match="not an e-mail"):
+        AppStoreConnectAdapter().clean_credentials(
+            {**base, "issuer_id": "me@example.com", "vendor_number": "1"}
+        )
+
+
+def test_only_one_sync_per_integration_runs_at_a_time(client):
+    from app.models import Integration
+    from app.services import sync as live
+
+    with SessionLocal() as db:
+        i = db.scalar(select(Integration).where(Integration.workspace_id == _ws(client)))
+        with live._exclusive(i.id):
+            with pytest.raises(live.SyncInProgress):
+                live.run_live_sync(db, i)
+            assert all(r.integration_id != i.id for r in live.sync_all_due(db))
+        assert i.id not in live._running
+
+
+def test_app_link_created_by_a_concurrent_sync_is_reused(client, monkeypatch):
+    from app.integrations.base import AppInfo
+    from app.models import Application, Integration
+    from app.services import sync as live
+
+    ws_id = _ws(client)
+    original = live._create_link
+
+    def racing(db, integration, ref, info):
+        # Another process links the same app between our lookup and our insert.
+        with SessionLocal() as other:
+            original(other, other.get(Integration, integration.id), ref, info)
+            other.commit()
+        return original(db, integration, ref, info)
+
+    monkeypatch.setattr(live, "_create_link", racing)
+    with SessionLocal() as db:
+        i = db.scalar(select(Integration).where(Integration.workspace_id == ws_id))
+        app_id = live._resolve_app(db, i, "race:app", AppInfo("Race"), {})
+        db.commit()
+        links = db.scalars(select(AppLink).where(AppLink.external_ref == "race:app")).all()
+        assert len(links) == 1 and links[0].application_id == app_id
+        db.delete(links[0])
+        db.execute(delete(Application).where(Application.id == app_id))
+        db.commit()
 
 
 # ---------------------------------------------------------------- Google Play
@@ -615,3 +756,37 @@ def test_email_test_endpoint(client, monkeypatch):
     msg = next(s for s in sent if s[0] == "msg")
     assert msg[2] == "DevPulse test e-postası" and "tls" in sent
     client.patch("/api/me", json={"language": "en"})
+
+
+def test_store_metrics_reach_the_application_view(client):
+    from app.integrations.base import FetchResult, NormalizedAnalyticsDay
+    from app.models import Integration
+    from app.services.sync import write_result
+
+    ws_id = _ws(client)
+    day = TODAY - timedelta(days=2)
+    result = FetchResult(
+        analytics=[
+            NormalizedAnalyticsDay("asc:funnel", day, downloads=4),
+            NormalizedAnalyticsDay("asc:funnel", day, impressions=1000, page_views=40, redownloads=3),
+        ]
+    )
+    with SessionLocal() as db:
+        i = db.scalar(
+            select(Integration).where(
+                Integration.workspace_id == ws_id, Integration.provider == "app_store_connect"
+            )
+        )
+        write_result(db, i, result)
+        db.commit()
+        app_id = db.scalar(select(AppLink.application_id).where(AppLink.external_ref == "asc:funnel"))
+    r = client.get(f"/api/analytics/applications/{app_id}", params={"preset": "7d"})
+    assert r.status_code == 200, r.text
+    store = {k["key"]: k["value"] for k in r.json()["store_kpis"]}
+    assert store == {"store_impressions": 1000, "page_views": 40, "page_conversion": 0.1, "redownloads": 3}
+    downloads = next(k for k in r.json()["kpis"] if k["key"] == "downloads")
+    assert downloads["value"] == 4
+    client.delete(f"/api/applications/{app_id}")
+    # Apps without listing data keep the old payload: no store KPIs.
+    other = client.get("/api/applications").json()[0]["id"]
+    assert client.get(f"/api/analytics/applications/{other}").json()["store_kpis"] == []

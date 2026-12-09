@@ -1,3 +1,4 @@
+import contextlib
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -74,7 +75,8 @@ def _background_sync(integration_id: int) -> None:
     with SessionLocal() as db:
         i = db.get(Integration, integration_id)
         if i is not None and i.status in ("connected", "error"):
-            live.run_live_sync(db, i)
+            with contextlib.suppress(live.SyncInProgress):  # "Sync now" got there first
+                live.run_live_sync(db, i)
 
 
 @router.get("", response_model=list[IntegrationOut])
@@ -167,7 +169,10 @@ def sync(db: DB, ws: WS, provider: str):
     if i.status == "demo":
         run_demo_sync(db, i)
     elif i.status in ("connected", "error") and i.credential is not None:
-        live.run_live_sync(db, i)
+        try:
+            live.run_live_sync(db, i)
+        except live.SyncInProgress:
+            raise HTTPException(409, "A sync of this integration is already running.") from None
     else:
         raise HTTPException(409, "Connect the integration or enable demo mode first.")
     db.refresh(i)

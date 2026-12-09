@@ -270,6 +270,10 @@ class DailyAnalytics(Base):
     active_users: Mapped[int] = mapped_column(Integer, default=0)
     sessions: Mapped[int] = mapped_column(Integer, default=0)
     new_customers: Mapped[int] = mapped_column(Integer, default=0)  # first-time paying users
+    # App Store Analytics Reports (store listing, not ads)
+    impressions: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    page_views: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    redownloads: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
 
 

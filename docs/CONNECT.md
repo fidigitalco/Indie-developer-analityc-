@@ -62,7 +62,9 @@ Notes:
 ## App Store Connect
 
 1. App Store Connect → **Users and Access → Integrations → App Store Connect API → Team Keys**
-   → generate a key with the **Finance** role (Sales also works for sales reports).
+   → generate a key. **Admin** gives everything: sales, subscriptions, and App Store listing
+   analytics (impressions, product page views, redownloads). **Finance** or **Sales** is enough
+   for sales and subscriptions only; the listing analytics then stay empty.
 2. Note the **Issuer ID** (above the list) and the **Key ID**; download the `.p8` file — it can
    be downloaded only once.
 3. **Payments and Financial Reports** → the **vendor number** is shown at the top left.
@@ -71,3 +73,9 @@ Notes:
 Notes:
 - Daily reports are published the next day (Pacific time); the last day may be missing.
 - The first sync downloads one report per day for 90 days and takes a few minutes.
+- Listing analytics: with an Admin key DevPulse asks Apple once per app for ongoing analytics
+  reports. Apple produces the first ones **1–2 days later** and keeps each daily report for 35
+  days, so impressions and page views start from about a month back and appear after the next
+  daily sync. `diagnose app_store_connect` prints a note when the key's role does not allow this.
+- "Commissions & taxes" is customer price minus proceeds: Apple's commission plus the VAT or
+  sales tax Apple collects in the customer's country.

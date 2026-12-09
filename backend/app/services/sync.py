@@ -13,11 +13,14 @@ days before the previous sync, because stores revise recent days.
 """
 
 import logging
+import threading
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
 import httpx
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -41,6 +44,15 @@ from app.services.ingestion import IngestStats, ingest_revenue
 
 log = logging.getLogger(__name__)
 REVISION_DAYS = 3
+DAILY_FIELDS = (
+    "downloads",
+    "active_users",
+    "sessions",
+    "new_customers",
+    "impressions",
+    "page_views",
+    "redownloads",
+)
 PALETTE = ["#10b981", "#6366f1", "#f59e0b", "#ec4899", "#0ea5e9", "#8b5cf6", "#ef4444", "#14b8a6"]
 
 
@@ -119,51 +131,65 @@ def _resolve_app(
         select(AppLink).where(AppLink.integration_id == integration.id, AppLink.external_ref == ref)
     )
     if link is None:
-        app = None
-        if info.bundle_id:
-            app = db.scalar(
-                select(Application).where(
-                    Application.workspace_id == integration.workspace_id,
-                    Application.bundle_id == info.bundle_id,
-                    Application.is_demo.is_(False),
-                )
+        try:
+            with db.begin_nested():
+                link = _create_link(db, integration, ref, info)
+        except IntegrityError:
+            # Another sync (e.g. the CLI next to the server) linked the same app first: use its link.
+            link = db.scalar(
+                select(AppLink).where(AppLink.integration_id == integration.id, AppLink.external_ref == ref)
             )
-        if app is None:
-            app = db.scalar(
-                select(Application).where(
-                    Application.workspace_id == integration.workspace_id,
-                    Application.name == info.name[:80],
-                    Application.is_demo.is_(False),
-                )
-            )
-        if app is None:
-            count = len(
-                db.scalars(
-                    select(Application.id).where(Application.workspace_id == integration.workspace_id)
-                ).all()
-            )
-            app = Application(
-                workspace_id=integration.workspace_id,
-                name=info.name[:80] or ref,
-                icon="box",
-                color=PALETTE[count % len(PALETTE)],
-                platforms=list(info.platforms) or ["web"],
-                category="Uncategorized",
-                bundle_id=info.bundle_id,
-                is_demo=False,
-            )
-            db.add(app)
-            db.flush()
-        link = AppLink(
-            integration_id=integration.id,
-            external_ref=ref,
-            external_name=info.name[:160],
-            application_id=app.id,
-        )
-        db.add(link)
-        db.flush()
+            if link is None:
+                raise
     cache[ref] = link.application_id
     return link.application_id
+
+
+def _create_link(db: Session, integration: Integration, ref: str, info: AppInfo) -> AppLink:
+    app = None
+    if info.bundle_id:
+        app = db.scalar(
+            select(Application).where(
+                Application.workspace_id == integration.workspace_id,
+                Application.bundle_id == info.bundle_id,
+                Application.is_demo.is_(False),
+            )
+        )
+    if app is None:
+        app = db.scalar(
+            select(Application).where(
+                Application.workspace_id == integration.workspace_id,
+                Application.name == info.name[:80],
+                Application.is_demo.is_(False),
+            )
+        )
+    if app is None:
+        count = len(
+            db.scalars(
+                select(Application.id).where(Application.workspace_id == integration.workspace_id)
+            ).all()
+        )
+        app = Application(
+            workspace_id=integration.workspace_id,
+            name=info.name[:80] or ref,
+            icon="box",
+            color=PALETTE[count % len(PALETTE)],
+            platforms=list(info.platforms) or ["web"],
+            category="Uncategorized",
+            bundle_id=info.bundle_id,
+            is_demo=False,
+        )
+        db.add(app)
+        db.flush()
+    link = AppLink(
+        integration_id=integration.id,
+        external_ref=ref,
+        external_name=info.name[:160],
+        application_id=app.id,
+    )
+    db.add(link)
+    db.flush()
+    return link
 
 
 # ------------------------------------------------------------------ write path
@@ -274,9 +300,9 @@ def write_result(db: Session, integration: Integration, result: FetchResult) -> 
         key = (app_of(d.application_ref), d.day)
         row = daily.setdefault(
             key,
-            dict(application_id=key[0], day=d.day, downloads=0, active_users=0, sessions=0, new_customers=0),
+            dict(application_id=key[0], day=d.day, **dict.fromkeys(DAILY_FIELDS, 0)),
         )
-        for f in ("downloads", "active_users", "sessions", "new_customers"):
+        for f in DAILY_FIELDS:
             row[f] += getattr(d, f)
     _upsert_days(db, DailyAnalytics, ws_id, provider, list(daily.values()))
     for ref in result.apps:
@@ -295,8 +321,38 @@ def sync_window(integration: Integration, today: date | None = None) -> tuple[da
     return min(last_ok.started_at.date(), today) - timedelta(days=REVISION_DAYS), today
 
 
+class SyncInProgress(Exception):
+    """A sync of this integration is already running in this process."""
+
+
+_running: set[int] = set()
+_running_lock = threading.Lock()
+
+
+@contextmanager
+def _exclusive(integration_id: int):
+    """Allow one sync per integration at a time (first sync after connecting, "Sync now", scheduler)."""
+    with _running_lock:
+        if integration_id in _running:
+            raise SyncInProgress
+        _running.add(integration_id)
+    try:
+        yield
+    finally:
+        with _running_lock:
+            _running.discard(integration_id)
+
+
 def run_live_sync(db: Session, integration: Integration, http: httpx.Client | None = None) -> SyncRun:
-    """Sync one connected integration. Never raises for provider errors: they are recorded on the run."""
+    """Sync one connected integration. Never raises for provider errors: they are recorded on the run.
+
+    Raises SyncInProgress if the same integration is already being synced.
+    """
+    with _exclusive(integration.id):
+        return _run_live_sync(db, integration, http)
+
+
+def _run_live_sync(db: Session, integration: Integration, http: httpx.Client | None) -> SyncRun:
     adapter = REGISTRY[integration.provider]
     started = datetime.now()
     start, end = sync_window(integration)
@@ -383,12 +439,16 @@ def sync_all_due(db: Session) -> list[SyncRun]:
             and datetime.now() - last.started_at < timedelta(hours=get_settings().sync_interval_hours)
         ):
             continue
-        runs.append(run_live_sync(db, integration))
+        try:
+            runs.append(run_live_sync(db, integration))
+        except SyncInProgress:
+            continue
     return runs
 
 
 __all__ = [
     "InvalidCredentials",
+    "SyncInProgress",
     "connect",
     "disconnect",
     "due_integrations",

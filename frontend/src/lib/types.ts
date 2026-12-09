@@ -186,6 +186,8 @@ export interface AnalyticsResponse {
   currency: string
   status: DataStatus
   kpis: Kpi[]
+  /** Application view only: App Store listing metrics (empty until Analytics Reports arrive). */
+  store_kpis?: Kpi[]
   series: SeriesPoint[]
   breakdowns: Record<string, BreakdownItem[]>
   assumptions: string[]

@@ -75,6 +75,10 @@ Set `DATABASE_URL` in `backend/.env`, for example
 already in `requirements.txt`. Migrations run on startup, or by hand with
 `alembic upgrade head` from `backend/`. After changing `app/models.py`, create a migration with
 `alembic revision --autogenerate -m "describe the change"` and review it before committing.
+To run the backend tests against PostgreSQL, point `TEST_DATABASE_URL` at an empty, throwaway
+database (its `public` schema is dropped): `TEST_DATABASE_URL=postgresql+psycopg://… pytest`.
+`python -m app.cli copy-db --from <old DATABASE_URL>` copies an existing installation into the
+database named by `DATABASE_URL`; Docker setup is in `docs/DEPLOY.md`.
 
 ## Authentication and workspaces
 
@@ -197,7 +201,7 @@ docs/
 
 | Provider | What is imported | Credentials (read-only) |
 | --- | --- | --- |
-| App Store Connect | Daily sales (gross, proceeds → fee, refunds), downloads, subscription report (active, MRR) | Team API key (Sales/Finance): issuer ID, key ID, .p8, vendor number |
+| App Store Connect | Daily sales (gross, proceeds → fee, refunds), downloads, subscription report (active, MRR); with an Admin key also listing analytics (impressions, product page views, redownloads) | Team API key (Admin, or Sales/Finance without listing analytics): issuer ID, key ID, .p8, vendor number |
 | Google Play Console | Monthly earnings (final fees), sales reports as provisional data until earnings arrive, installs | Service account JSON with "View financial data" + reports bucket ID |
 | AdMob | Impressions, clicks, estimated earnings per app and day | OAuth client ID/secret + refresh token (admob.readonly) |
 | RevenueCat | Current active subscriptions and MRR (history builds up daily) | v2 secret key + project ID |

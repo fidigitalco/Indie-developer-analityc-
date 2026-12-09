@@ -115,6 +115,12 @@ export default function ApplicationDetailPage() {
         ) : (
           <>
             <KpiGrid kpis={s?.kpis} currency={currency} period={s?.period} loading={stats.loading} />
+            {s?.store_kpis && s.store_kpis.length > 0 && (
+              <section aria-label={t('apps.storeTitle')} className="space-y-2">
+                <h2 className="text-xs font-medium text-muted">{t('apps.storeTitle')}</h2>
+                <KpiGrid kpis={s.store_kpis} currency={currency} period={s.period} count={4} />
+              </section>
+            )}
             <div className="grid gap-4 xl:grid-cols-3">
               <ChartCard
                 className="xl:col-span-2"

@@ -236,19 +236,33 @@ class EngagementData:
     downloads: int = 0
     new_customers: int = 0
     active_users_avg: float = 0
-    by_day: dict[date, list[int]] = field(default_factory=lambda: defaultdict(lambda: [0, 0, 0, 0]))
+    # App Store listing (Analytics Reports): impressions, product page views, redownloads
+    impressions: int = 0
+    page_views: int = 0
+    redownloads: int = 0
+    by_day: dict[date, list[int]] = field(default_factory=lambda: defaultdict(lambda: [0] * 7))
+
+    @property
+    def has_store_data(self) -> bool:
+        return bool(self.impressions or self.page_views or self.redownloads)
 
 
 def load_engagement(db: Session, scope: repo.Scope, p: Period) -> EngagementData:
     out = EngagementData()
-    for day, _app, downloads, dau, sessions, new_customers in repo.daily_rows(db, scope, p.start, p.end):
+    for day, _app, *values in repo.daily_rows(db, scope, p.start, p.end):
+        downloads, _dau, _sessions, new_customers, impressions, page_views, redownloads = (
+            int(v or 0) for v in values
+        )
         agg = out.by_day[day]
-        agg[0] += int(downloads or 0)
-        agg[1] += int(dau or 0)
-        agg[2] += int(sessions or 0)
-        agg[3] += int(new_customers or 0)
-        out.downloads += int(downloads or 0)
-        out.new_customers += int(new_customers or 0)
+        for i, v in enumerate(
+            (downloads, _dau, _sessions, new_customers, impressions, page_views, redownloads)
+        ):
+            agg[i] += v
+        out.downloads += downloads
+        out.new_customers += new_customers
+        out.impressions += impressions
+        out.page_views += page_views
+        out.redownloads += redownloads
     if out.by_day:
         out.active_users_avg = sum(v[1] for v in out.by_day.values()) / p.days
     return out
@@ -758,6 +772,40 @@ def advertising(db: Session, ws: Workspace, scope: repo.Scope, preset: str, p: P
     )
 
 
+def _store_kpis(eng: EngagementData, prev: EngagementData, p: Period) -> list[Kpi]:
+    """App Store listing funnel from Analytics Reports. Conversion = first-time downloads per
+    product page view (a page-level rate; Apple's own conversion rate uses unique impressions)."""
+
+    def conv(e: EngagementData) -> float | None:
+        return e.downloads / e.page_views if e.page_views else None
+
+    def count(key: str, label: str, idx: int, value: int, previous: int) -> Kpi:
+        return Kpi(
+            key=key,
+            label=label,
+            unit="count",
+            value=value,
+            previous=previous,
+            change_pct=pct_change(value, previous),
+            spark=_spark({d: v[idx] for d, v in eng.by_day.items()}, p),
+        )
+
+    c, cp = conv(eng), conv(prev)
+    return [
+        count("store_impressions", "Impressions", 4, eng.impressions, prev.impressions),
+        count("page_views", "Product Page Views", 5, eng.page_views, prev.page_views),
+        Kpi(
+            key="page_conversion",
+            label="Page → Download",
+            unit="percent",
+            value=c,
+            previous=cp,
+            change_pct=None if c is None or cp is None else c - cp,
+        ),
+        count("redownloads", "Redownloads", 6, eng.redownloads, prev.redownloads),
+    ]
+
+
 def application(db: Session, ws: Workspace, scope: repo.Scope, preset: str, p: Period, g: Granularity):
     """Per-application overview: revenue, subscriptions, ads and engagement in one payload."""
     prev = p.previous()
@@ -818,6 +866,7 @@ def application(db: Session, ws: Workspace, scope: repo.Scope, preset: str, p: P
             change_pct=pct_change(ad.earnings, adp.earnings),
         ),
     ]
+    store_kpis = _store_kpis(eng, eng_prev, p) if eng.has_store_data or eng_prev.has_store_data else []
     rev_series = _revenue_series(rev, p, g)
     dl = _bucketize({d: v[0] for d, v in eng.by_day.items()}, p, g)
     dau_sum = _bucketize({d: v[1] for d, v in eng.by_day.items()}, p, g)
@@ -844,6 +893,7 @@ def application(db: Session, ws: Workspace, scope: repo.Scope, preset: str, p: P
         currency=ws.currency,
         status=_status(db, scope, has),
         kpis=kpis,
+        store_kpis=store_kpis,
         series=rev_series,
         breakdowns=breakdowns,
         assumptions=[],

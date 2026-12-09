@@ -150,7 +150,8 @@ def subscription_rows(db: Session, scope: Scope, start: date, end: date) -> Sequ
 
 
 def daily_rows(db: Session, scope: Scope, start: date, end: date) -> Sequence:
-    """(day, application_id, downloads, active_users, sessions, new_customers)."""
+    """(day, application_id, downloads, active_users, sessions, new_customers,
+    impressions, page_views, redownloads)."""
     m = DailyAnalytics
     stmt = select(
         m.day,
@@ -159,6 +160,9 @@ def daily_rows(db: Session, scope: Scope, start: date, end: date) -> Sequence:
         func.sum(m.active_users),
         func.sum(m.sessions),
         func.sum(m.new_customers),
+        func.sum(m.impressions),
+        func.sum(m.page_views),
+        func.sum(m.redownloads),
     ).group_by(m.day, m.application_id)
     return db.execute(_apply(stmt, m, scope, m.day, start, end)).all()
 

@@ -260,7 +260,9 @@ class AnalyticsResponse(BaseModel):
     currency: str
     status: DataStatus
     kpis: list[Kpi]
-    series: list[SeriesPoint]
+    # Application view only: App Store listing metrics, present once Analytics Reports arrive.
+    store_kpis: list[Kpi] = []
+    series: list[SeriesPoint] = []
     breakdowns: dict[str, list[BreakdownItem]]
     assumptions: list[str] = []
 

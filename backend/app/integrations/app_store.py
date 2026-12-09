@@ -14,6 +14,12 @@ signed with a short-lived ES256 JWT. The vendor number is shown in Payments and 
   estimate from customer price and subscription duration.
 
 Apple publishes a day's report the following day; days without a report (404) are skipped.
+
+* Analytics Reports (optional): impressions and product page views from *App Store Discovery and
+  Engagement*, redownloads from *App Store Downloads*. They need an ONGOING report request per
+  app, which only a key with the **Admin** role may create; Apple produces the first reports
+  1-2 days later and keeps each daily instance for 35 days. Without access the sync still
+  succeeds and only notes why these figures are missing.
 """
 
 import csv
@@ -22,7 +28,8 @@ import hashlib
 import io
 import time
 from collections import defaultdict
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
 
 import httpx
 import jwt
@@ -37,10 +44,12 @@ from app.integrations.base import (
     NormalizedRevenue,
     NormalizedSubscriptionDay,
     ProviderAdapter,
+    ProviderError,
     raise_for_provider,
 )
 
-API = "https://api.appstoreconnect.apple.com/v1/salesReports"
+API_ROOT = "https://api.appstoreconnect.apple.com"
+API = f"{API_ROOT}/v1/salesReports"
 DOWNLOAD_TYPES = {"1", "1F", "1T", "F1", "1E", "1EP", "1EU"}
 IAP_TYPES = {"IA1", "IA9", "IAY", "IAC", "FI1", "IA1-M", "IA9-M", "IAY-M", "IAC-M"}
 SUBSCRIPTION_TYPES = {"IAY", "IA9", "IAC", "IAY-M", "IA9-M", "IAC-M"}
@@ -70,6 +79,62 @@ def parse_tsv(raw: bytes) -> list[dict[str, str]]:
     data = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     text = data.decode("utf-8-sig")
     return [r for r in csv.DictReader(io.StringIO(text), delimiter="\t") if any(r.values())]
+
+
+def parse_report_file(raw: bytes) -> list[dict[str, str]]:
+    """An analytics report segment (gzip or plain; tab- or comma-separated). Keys are lower-cased:
+    Apple says to rely on column names, which are not case sensitive."""
+    data = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    text = data.decode("utf-8-sig")
+    header = text.split("\n", 1)[0]
+    delimiter = "\t" if "\t" in header else ","
+    rows = []
+    for r in csv.DictReader(io.StringIO(text), delimiter=delimiter):
+        if any(r.values()):
+            rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in r.items()})
+    return rows
+
+
+def _parse_day(v: str) -> date | None:
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%Y%m%d"):
+        try:
+            return datetime.strptime(v[:10] if fmt == "%Y-%m-%d" else v, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+# Analytics report metric extraction: (report kind, row) -> {metric: count}
+def _discovery_metrics(row: dict[str, str]) -> dict[str, int]:
+    event = row.get("event", "").lower()
+    count = int(_num(row.get("counts")))
+    if event == "impression":
+        return {"impressions": count}
+    if event == "page view" and row.get("page type", "").lower() == "product page":
+        return {"page_views": count}
+    return {}
+
+
+def _download_metrics(row: dict[str, str]) -> dict[str, int]:
+    if row.get("download type", "").lower() == "redownload":
+        return {"redownloads": int(_num(row.get("counts")))}
+    return {}
+
+
+def _pick_report(reports: list[dict], *words: str) -> dict | None:
+    named = [(r, (r.get("attributes") or {}).get("name", "").lower()) for r in reports]
+    matches = [r for r, n in named if all(w in n for w in words)]
+    return next((r for r in matches if "standard" in _name(r)), matches[0] if matches else None)
+
+
+def _name(r: dict) -> str:
+    return (r.get("attributes") or {}).get("name", "").lower()
+
+
+class StoreAnalytics:
+    def __init__(self) -> None:
+        self.days: dict[tuple[str, date], dict[str, int]] = {}
+        self.names: dict[str, str] = {}
 
 
 class AppStoreConnectAdapter(ProviderAdapter):
@@ -113,6 +178,15 @@ class AppStoreConnectAdapter(ProviderAdapter):
 
     def clean_credentials(self, credentials: dict[str, str]) -> dict[str, str]:
         creds = super().clean_credentials(credentials)
+        # The page shows "Vendor # 85123456"; people copy the label along with the number.
+        digits = "".join(ch for ch in creds["vendor_number"] if ch.isdigit())
+        if digits:
+            creds["vendor_number"] = digits
+        if "@" in creds["issuer_id"]:
+            raise InvalidCredentials(
+                "The Issuer ID is a code like 57246542-96fe-1a63-e053-0824d011072a shown above the "
+                "API keys list, not an e-mail address."
+            )
         if "BEGIN PRIVATE KEY" not in creds["private_key"]:
             raise InvalidCredentials(
                 "The private key must be the contents of the .p8 file (-----BEGIN PRIVATE KEY-----)."
@@ -167,12 +241,133 @@ class AppStoreConnectAdapter(ProviderAdapter):
             downloads_ref for downloads_ref, _ in downloads
         )
         refs |= {s.application_ref for s in result.subscriptions}
+        state = {"token": token, "issued": issued}
+
+        def fresh_token() -> str:
+            if time.monotonic() - state["issued"] > 900:
+                state["token"], state["issued"] = self._token(credentials), time.monotonic()
+            return state["token"]
+
+        store = self._store_analytics(http, fresh_token, start, min(end, date.today()), result.notes)
+        for (ref, day), metrics in store.days.items():
+            result.analytics.append(NormalizedAnalyticsDay(ref, day, **metrics))
+            refs.add(ref)
+        for ref, name in store.names.items():
+            sku_names.setdefault(ref.split(":", 1)[1], name)
         for ref in refs:
             sku = ref.split(":", 1)[1]
             result.apps[ref] = AppInfo(
                 sku_names.get(sku, sku), tuple(sorted(sku_platforms.get(sku, {"ios"})))
             )
         return result
+
+    # ------------------------------------------------------- analytics reports
+    def _api(
+        self, http, token: str, path: str, params=None, method: str = "GET", body=None
+    ) -> httpx.Response:
+        url = path if path.startswith("http") else f"{API_ROOT}{path}"
+        return http.request(
+            method, url, params=params, json=body, headers={"Authorization": f"Bearer {token}"}
+        )
+
+    def _paged(self, http, token_fn: Callable[[], str], path: str, params=None) -> list[dict]:
+        out: list[dict] = []
+        url: str | None = path
+        while url:
+            resp = self._api(http, token_fn(), url, params if url == path else None)
+            raise_for_provider(resp, "App Store Connect")
+            body = resp.json()
+            out += body.get("data") or []
+            url = (body.get("links") or {}).get("next")
+        return out
+
+    def _ongoing_request(self, http, token_fn, app_id: str, notes: list[str], app_name: str) -> str | None:
+        existing = self._paged(
+            http, token_fn, f"/v1/apps/{app_id}/analyticsReportRequests", {"filter[accessType]": "ONGOING"}
+        )
+        live = [r for r in existing if not (r.get("attributes") or {}).get("stoppedDueToInactivity")]
+        if live:
+            return live[0]["id"]
+        body = {
+            "data": {
+                "type": "analyticsReportRequests",
+                "attributes": {"accessType": "ONGOING"},
+                "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+            }
+        }
+        resp = self._api(http, token_fn(), "/v1/analyticsReportRequests", method="POST", body=body)
+        raise_for_provider(resp, "App Store Connect")
+        notes.append(
+            f"Requested App Store analytics reports for {app_name}; Apple delivers the first ones "
+            "in 1-2 days."
+        )
+        return resp.json()["data"]["id"]
+
+    def _store_analytics(self, http, token_fn, start: date, end: date, notes: list[str]) -> "StoreAnalytics":
+        out = StoreAnalytics()
+        try:
+            apps = self._paged(
+                http, token_fn, "/v1/apps", {"limit": 200, "fields[apps]": "name,sku,bundleId"}
+            )
+        except ProviderError as e:
+            notes.append(f"App Store analytics (impressions, page views) skipped: {e}")
+            return out
+        for app in apps:
+            attrs = app.get("attributes") or {}
+            ref = f"asc:{attrs.get('sku') or app['id']}"
+            name = attrs.get("name") or ref
+            try:
+                request_id = self._ongoing_request(http, token_fn, app["id"], notes, name)
+                if request_id is None:
+                    continue
+                reports = self._paged(http, token_fn, f"/v1/analyticsReportRequests/{request_id}/reports")
+                for report, extract in (
+                    (_pick_report(reports, "discovery and engagement"), _discovery_metrics),
+                    (_pick_report(reports, "download"), _download_metrics),
+                ):
+                    if report is not None:
+                        self._read_report(http, token_fn, report["id"], ref, start, end, extract, out)
+            except InvalidCredentials as e:
+                notes.append(
+                    f"App Store analytics (impressions, page views) need an API key with the Admin role: {e}"
+                )
+                return out
+            except ProviderError as e:
+                notes.append(f"App Store analytics for {name} skipped: {e}")
+                continue
+            out.names[ref] = name
+        return out
+
+    def _read_report(self, http, token_fn, report_id: str, ref: str, start, end, extract, out) -> None:
+        instances = self._paged(
+            http,
+            token_fn,
+            f"/v1/analyticsReports/{report_id}/instances",
+            {"filter[granularity]": "DAILY", "limit": 200},
+        )
+        dated = []
+        for inst in instances:
+            processed = _parse_day((inst.get("attributes") or {}).get("processingDate") or "")
+            # An instance for day X is processed on or after X, so this covers every day >= start.
+            if processed and processed >= start:
+                dated.append((processed, inst["id"]))
+        for _, instance_id in sorted(dated):
+            totals: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+            for seg in self._paged(http, token_fn, f"/v1/analyticsReportInstances/{instance_id}/segments"):
+                url = (seg.get("attributes") or {}).get("url")
+                if not url:
+                    continue
+                resp = http.get(url)  # pre-signed, valid for 5 minutes; no Authorization header
+                raise_for_provider(resp, "App Store Connect")
+                for row in parse_report_file(resp.content):
+                    day = _parse_day(row.get("date", ""))
+                    if day is None or not start <= day <= end:
+                        continue
+                    for metric, n in extract(row).items():
+                        totals[day][metric] += n
+            # A later instance restating a day replaces the earlier figures for that day.
+            for day, metrics in totals.items():
+                out.days.setdefault((ref, day), {}).update(metrics)
 
     def _sales_row(self, row, index, day, result, downloads, sku_names, sku_platforms, fx) -> None:
         ptype = (row.get("Product Type Identifier") or "").strip()
