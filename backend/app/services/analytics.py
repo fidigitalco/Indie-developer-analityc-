@@ -287,7 +287,7 @@ def _status(db: Session, scope: repo.Scope, has_data: bool) -> DataStatus:
     start, end = repo.data_bounds(db, scope) if scope.providers else (None, None)
     return DataStatus(
         has_data=has_data,
-        is_demo=bool(scope.providers) and has_data,
+        is_demo=scope.is_demo and has_data,
         active_providers=sorted(scope.providers),
         data_start=start,
         data_end=end,

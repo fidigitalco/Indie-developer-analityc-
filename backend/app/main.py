@@ -1,3 +1,4 @@
+import asyncio
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -68,12 +69,19 @@ def init_db() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    task = None
+    if get_settings().scheduler_enabled:
+        from app.scheduler import scheduler_loop
+
+        task = asyncio.create_task(scheduler_loop())
     yield
+    if task is not None:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
     cfg = get_settings()
-    app = FastAPI(title="DevPulse API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="DevPulse API", version="0.2.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,

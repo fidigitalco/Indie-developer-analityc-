@@ -50,10 +50,12 @@ def test_settings(client):
     assert client.patch("/api/me", json={"email": "not-an-email"}).status_code == 422
 
 
-def test_live_connect_is_honestly_unavailable(client):
-    r = client.post("/api/integrations/stripe/connect")
-    assert r.status_code == 501
-    assert client.post("/api/integrations/nope/connect").status_code == 404
+def test_connect_requires_credentials(client):
+    assert client.post("/api/integrations/stripe/connect").status_code == 422
+    assert client.post("/api/integrations/stripe/connect", json={"credentials": {}}).status_code == 422
+    r = client.post("/api/integrations/stripe/connect", json={"credentials": {"restricted_key": "sk_live_x"}})
+    assert r.status_code == 422 and "restricted key" in r.json()["detail"]
+    assert client.post("/api/integrations/nope/connect", json={"credentials": {"a": "b"}}).status_code == 404
 
 
 def test_notifications(client):

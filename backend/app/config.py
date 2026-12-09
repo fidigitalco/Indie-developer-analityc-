@@ -16,6 +16,35 @@ class Settings(BaseSettings):
     # so a single container/port hosts everything (used by the Docker image).
     static_dir: str = ""
 
+    # --- credentials encryption (Fernet). Set DEVPULSE_SECRET_KEY in production; otherwise a key is
+    # generated once and stored in SECRET_KEY_FILE (keep that file out of git and backups you share).
+    devpulse_secret_key: str = ""
+    secret_key_file: str = "./devpulse_secret.key"
+
+    # --- background jobs (daily sync, FX refresh, e-mail digests). Run a single worker when enabled.
+    scheduler_enabled: bool = True
+    sync_interval_hours: int = 24
+    initial_backfill_days: int = 90
+    fx_refresh_enabled: bool = True
+
+    # --- e-mail (optional; any SMTP server works, e.g. your mail provider's free tier)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_tls: bool = True  # STARTTLS on smtp_port; set SMTP_SSL=true for implicit TLS (port 465)
+    smtp_ssl: bool = False
+
+    # --- AI insights (optional, INSIGHTS_PROVIDER=anthropic)
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    ai_cache_hours: int = 6
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host and (self.smtp_from or self.smtp_user))
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

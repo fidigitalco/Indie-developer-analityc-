@@ -17,6 +17,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_URL=sqlite:////data/devpulse.db \
     STATIC_DIR=/app/static \
     SEED_DEMO_DATA=true \
+    SECRET_KEY_FILE=/data/secret.key \
     CORS_ORIGINS=
 WORKDIR /app
 COPY backend/requirements.txt ./

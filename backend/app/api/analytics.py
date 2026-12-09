@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from app.api.deps import DB, WS, PeriodParams, build_scope
 from app.config import get_settings
 from app.insights import InsightContext, get_insight_provider
+from app.insights.anthropic_ai import AnthropicInsightProvider
 from app.repositories.metrics import app_names
 from app.schemas import AnalyticsResponse, InsightsResponse
 from app.services import analytics as svc
@@ -39,7 +40,13 @@ def application(db: DB, ws: WS, application_id: int, pp: Annotated[PeriodParams,
 
 
 @router.get("/insights", response_model=InsightsResponse)
-def insights(db: DB, ws: WS, pp: Annotated[PeriodParams, Depends()], app_id: AppFilter = None):
+def insights(
+    db: DB,
+    ws: WS,
+    pp: Annotated[PeriodParams, Depends()],
+    app_id: AppFilter = None,
+    lang: Annotated[str, Query(max_length=8, pattern="^[a-zA-Z-]+$")] = "en",
+):
     scope = build_scope(db, ws, app_id)
     p, prev = pp.period, pp.period.previous()
     ctx = InsightContext(
@@ -52,13 +59,21 @@ def insights(db: DB, ws: WS, pp: Annotated[PeriodParams, Depends()], app_id: App
         ads_prev=svc.load_ads(db, scope, prev),
         app_names={k: v.name for k, v in app_names(db, ws.id).items()},
         currency=ws.currency,
+        lang=lang.split("-")[0].lower(),
     )
     provider = get_insight_provider(get_settings().insights_provider)
-    items = provider.generate(ctx)
+    fallback = None
+    if isinstance(provider, AnthropicInsightProvider):
+        cache_scope = f"{ws.id}:{app_id}:{ws.currency}:{','.join(sorted(scope.providers))}"
+        items, fallback = provider.generate_with_meta(ctx, cache_scope)
+    else:
+        items = provider.generate(ctx)
     return InsightsResponse(
         period=svc.period_out(pp.preset, p, pp.granularity),
-        generator=provider.name,
+        generator=provider.name if fallback is None else "rules",
         generator_description=provider.description,
-        is_demo=bool(scope.providers) and bool(items),
+        ai=provider.name == "anthropic" and fallback is None,
+        fallback_reason=fallback,
+        is_demo=scope.is_demo and bool(items),
         insights=items,
     )

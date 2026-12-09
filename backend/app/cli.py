@@ -1,0 +1,53 @@
+"""Command line jobs: ``python -m app.cli sync|fx|digest|run``.
+
+Use these from cron when the in-process scheduler is disabled (SCHEDULER_ENABLED=false).
+"""
+
+import argparse
+import json
+
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.main import init_db
+from app.models import Integration, Workspace
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    parser.add_argument("command", choices=["sync", "fx", "digest", "run"])
+    parser.add_argument(
+        "--all", action="store_true", help="sync every connected integration, not only due ones"
+    )
+    args = parser.parse_args()
+    init_db()
+    with SessionLocal() as db:
+        if args.command == "run":
+            from app.scheduler import run_jobs_once
+
+            print(json.dumps(run_jobs_once(), default=str))
+        elif args.command == "fx":
+            from app.currency import refresh_rates
+
+            print(f"stored rates for {refresh_rates(db)} days")
+        elif args.command == "digest":
+            from app.services.notify import send_weekly_digest
+
+            for ws in db.scalars(select(Workspace)):
+                print(ws.name, "sent" if send_weekly_digest(db, ws, force=True) else "not sent")
+        else:
+            from app.services.sync import run_live_sync, sync_all_due
+
+            if args.all:
+                rows = db.scalars(
+                    select(Integration).where(Integration.status.in_(("connected", "error")))
+                ).all()
+                runs = [run_live_sync(db, i) for i in rows if i.credential is not None]
+            else:
+                runs = sync_all_due(db)
+            for r in runs:
+                print(r.integration.provider, r.status, r.records_inserted, r.error or "")
+
+
+if __name__ == "__main__":
+    main()

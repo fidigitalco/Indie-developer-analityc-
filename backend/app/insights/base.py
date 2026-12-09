@@ -18,6 +18,7 @@ class InsightContext:
     ads_prev: AdsData
     app_names: dict[int, str]
     currency: str
+    lang: str = "en"  # language for providers that write free text (AI)
 
 
 class InsightProvider(Protocol):

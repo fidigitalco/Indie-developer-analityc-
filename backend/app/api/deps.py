@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Application, User, Workspace
 from app.periods import Granularity, Period, PeriodError, resolve_period
-from app.repositories.metrics import Scope, active_providers
+from app.repositories.metrics import Scope, make_scope
 
 DB = Annotated[Session, Depends(get_db)]
 
@@ -52,4 +52,4 @@ def build_scope(db: Session, ws: Workspace, app_id: int | None) -> Scope:
         app = db.get(Application, app_id)
         if app is None or app.workspace_id != ws.id:
             raise HTTPException(404, "Application not found")
-    return Scope(workspace_id=ws.id, providers=active_providers(db, ws.id), app_id=app_id)
+    return make_scope(db, ws.id, ws.currency, app_id)
