@@ -5,7 +5,7 @@ export const PRO_FEATURES: ProFeature[] = ['users', 'premium', 'sources', 'feedb
 
 export function useHasFeature(feature: ProFeature): boolean | undefined {
   const { settings } = useWorkspace()
-  return settings ? settings.plan.features.includes(feature) : undefined
+  return settings?.plan ? settings.plan.features.includes(feature) : undefined
 }
 
 /** Regional-indicator flag for a two-letter country code ('' when unknown). */

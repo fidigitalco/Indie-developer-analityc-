@@ -17,7 +17,7 @@ export function UpgradeButton({ size = 'md' }: { size?: 'sm' | 'md' }) {
   const toast = useToast()
   const { t } = useT()
   const [busy, setBusy] = useState(false)
-  if (!settings?.plan.billing_configured) {
+  if (!settings?.plan?.billing_configured) {
     return (
       <Link to="/settings?tab=plan">
         <Button size={size} variant="primary" icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />}>
