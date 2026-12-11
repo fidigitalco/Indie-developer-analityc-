@@ -11,6 +11,28 @@ docker compose up -d --build
 
 Open `http://<server>:8000`. Data (SQLite) is stored in the `devpulse-data` volume and survives restarts and redeploys.
 
+## A plain server with HTTPS (no Coolify)
+
+On any Linux VPS with Docker (`curl -fsSL https://get.docker.com | sh`) and ports 80 and 443 open:
+
+```bash
+git clone https://github.com/fidigitalco/Indie-developer-analityc- devpulse
+cd devpulse
+./deploy/setup.sh
+```
+
+The script asks for a domain and an e-mail, writes `.env` (with a generated `DEVPULSE_SECRET_KEY`,
+`COOKIE_SECURE=true`, `DOCS_ENABLED=false`), checks DNS and starts DevPulse behind
+[Caddy](https://caddyserver.com), which obtains and renews the Let's Encrypt certificate itself
+(`docker-compose.https.yml`, `deploy/Caddyfile`). Port 8000 is then no longer published.
+
+- **No domain?** Press Enter at the domain prompt. The site gets a free address such as
+  `https://203-0-113-7.sslip.io`, which resolves to the server's IP, with a real certificate. You can
+  switch to your own domain later: change `DOMAIN` in `.env` and run the compose command again.
+- **With a domain:** create an A record pointing at the server's IP before running the script.
+- Updates: `git pull && docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build`.
+- Back up `.env`: it holds the key that decrypts the stored provider credentials.
+
 ## PostgreSQL
 
 SQLite on the data volume is fine for one person. For more users, or to use your host's managed
