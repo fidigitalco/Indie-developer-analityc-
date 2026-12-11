@@ -10,6 +10,7 @@ import {
   Palette,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Sun,
   Trash2,
   User as UserIcon,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { PlanTab } from '@/components/audience/PlanTab'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -38,6 +40,7 @@ const TABS = [
   { id: 'workspace', label: 'set.tab.workspace', icon: Building2 },
   { id: 'preferences', label: 'set.tab.preferences', icon: Palette },
   { id: 'notifications', label: 'set.tab.notifications', icon: Bell },
+  { id: 'plan', label: 'set.tab.plan', icon: Sparkles },
   { id: 'account', label: 'set.tab.account', icon: UserCog },
 ] as const
 type TabId = (typeof TABS)[number]['id']
@@ -82,6 +85,7 @@ export default function SettingsPage() {
               {tab === 'workspace' && <WorkspaceTab settings={settings} />}
               {tab === 'preferences' && <PreferencesTab settings={settings} />}
               {tab === 'notifications' && <NotificationsTab settings={settings} />}
+              {tab === 'plan' && <PlanTab settings={settings} />}
               {tab === 'account' && <AccountTab />}
             </>
           )}

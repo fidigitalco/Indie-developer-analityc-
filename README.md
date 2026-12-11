@@ -146,6 +146,27 @@ npm run build
   (AZN via the official 1.70/USD peg); amounts are stored in their original currency.
 - **E-mail:** integration errors, revenue alerts and a Monday digest over any SMTP server,
   in English, Azerbaijani, Turkish or Russian (following the interface language).
+- **Audience and quality modules (Pro):** fed by a small SDK ([docs/SDK.md](docs/SDK.md),
+  [sdk/js](sdk/js/devpulse.ts)) or plain HTTPS from any platform, with a per-app write-only
+  ingest key.
+  - **Users:** totals, daily active users and sign-ups, platform, country, sign-in method and
+    app-version breakdowns, search and filters, a profile per user (activity, crashes,
+    feedback), and erasing personal data.
+  - **Premium users:** store subscribers, trials and granted access, conversion, and access
+    ending in the next 7 days.
+  - **Sources:** new users per acquisition channel and campaign, with retention, sessions and
+    conversion to premium. Also lists the top events.
+  - **Feedback:** bug reports, ideas and ratings sent from the app, with a status workflow.
+  - **Crashes:** grouped by cause, with stack traces, versions and affected users. Groups can
+    be resolved, and a new occurrence reopens them.
+  - **Logs:** level filter, search, and clearing.
+  - **Notifications:** push campaigns through Firebase Cloud Messaging to everyone, premium,
+    free or inactive users, with delivery counts.
+  - **Account deletions:** counted with the reason the user gave.
+- **Plans:** Free keeps all store and revenue analytics. Pro unlocks the modules above. Billing
+  is optional, through Stripe Checkout and webhooks. On your own server, use
+  `python -m app.cli plan pro --workspace <id>` or `DEFAULT_PLAN=pro`. SDK data is collected on
+  every plan.
 - **Settings:** profile, workspace, reporting currency, dark, light or system theme,
   notification preferences, and account settings (reset or remove demo data).
 - In-app notification center, plus loading, empty and error states on every page.

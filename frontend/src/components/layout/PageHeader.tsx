@@ -13,6 +13,7 @@ export function PageHeader({
   actions,
   filters = false,
   appFilter = true,
+  dateFilter = true,
   fetching = false,
   leading,
 }: {
@@ -22,6 +23,8 @@ export function PageHeader({
   /** Show the date range (and optionally application) filters. */
   filters?: boolean
   appFilter?: boolean
+  /** With `filters`, show the date range picker (the audience pages filter by application only). */
+  dateFilter?: boolean
   fetching?: boolean
   leading?: ReactNode
 }) {
@@ -46,7 +49,7 @@ export function PageHeader({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {filters && appFilter && <AppFilter />}
-          {filters && <DateRangePicker />}
+          {filters && dateFilter && <DateRangePicker />}
           {actions}
           <div className="hidden lg:block">
             <Notifications />

@@ -1,6 +1,14 @@
 import { clsx } from 'clsx'
 import {
   BadgeDollarSign,
+  BellRing,
+  Bug,
+  Crown,
+  Lock,
+  MessageSquare,
+  ScrollText,
+  Share2,
+  Users,
   LayoutDashboard,
   Lightbulb,
   LogOut,
@@ -17,12 +25,15 @@ import { useAuth } from '@/context/AuthContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useT } from '@/i18n/I18nProvider'
 import type { MessageKey } from '@/i18n/locales/en'
+import type { ProFeature } from '@/lib/types'
 
 interface NavItem {
   to: string
   label: MessageKey
   icon: LucideIcon
   end?: boolean
+  /** Pro module: shows a lock on the free plan. */
+  feature?: ProFeature
 }
 
 const NAV: { title: MessageKey; items: NavItem[] }[] = [
@@ -34,6 +45,23 @@ const NAV: { title: MessageKey; items: NavItem[] }[] = [
       { to: '/subscriptions', label: 'nav.subscriptions', icon: Repeat },
       { to: '/advertising', label: 'nav.advertising', icon: Megaphone },
       { to: '/insights', label: 'nav.insights', icon: Lightbulb },
+    ],
+  },
+  {
+    title: 'nav.audience',
+    items: [
+      { to: '/users', label: 'nav.users', icon: Users, feature: 'users' },
+      { to: '/premium', label: 'nav.premium', icon: Crown, feature: 'premium' },
+      { to: '/sources', label: 'nav.sources', icon: Share2, feature: 'sources' },
+      { to: '/push', label: 'nav.push', icon: BellRing, feature: 'push' },
+    ],
+  },
+  {
+    title: 'nav.quality',
+    items: [
+      { to: '/feedback', label: 'nav.feedback', icon: MessageSquare, feature: 'feedback' },
+      { to: '/crashes', label: 'nav.crashes', icon: Bug, feature: 'crashes' },
+      { to: '/logs', label: 'nav.logs', icon: ScrollText, feature: 'logs' },
     ],
   },
   {
@@ -89,6 +117,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       <>
                         <item.icon className={clsx('h-4 w-4', isActive ? 'text-accent' : 'text-subtle group-hover:text-muted')} aria-hidden />
                         {t(item.label)}
+                        {item.feature && settings && !settings.plan.features.includes(item.feature) && (
+                          <Lock className="ms-auto h-3 w-3 text-subtle" aria-label={t('pro.locked')} />
+                        )}
                         {item.to === '/applications' && apps && (
                           <span className="ms-auto text-2xs tabular text-subtle">{apps.length}</span>
                         )}

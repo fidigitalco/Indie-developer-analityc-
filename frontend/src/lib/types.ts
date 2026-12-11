@@ -59,11 +59,25 @@ export interface ServerFeatures {
   sync_interval_hours: number
 }
 
+export type ProFeature = 'users' | 'premium' | 'sources' | 'feedback' | 'crashes' | 'logs' | 'push'
+
+export interface PlanInfo {
+  plan: 'free' | 'pro'
+  effective_plan: 'free' | 'pro'
+  plan_until: string | null
+  features: string[]
+  pro_features: ProFeature[]
+  billing_configured: boolean
+  managed_by_server: boolean
+  has_subscription: boolean
+}
+
 export interface SettingsPayload {
   user: User
   workspace: Workspace
   currencies: Currency[]
   features: ServerFeatures
+  plan: PlanInfo
 }
 
 export interface Application {
@@ -239,4 +253,229 @@ export interface AppNotification {
   link: string | null
   created_at: string
   read_at: string | null
+}
+
+// ------------------------------------------------------------------ audience (SDK data)
+export type AudiencePlatform = 'ios' | 'android' | 'web' | 'unknown' | ''
+
+export interface AppUser {
+  id: number
+  external_id: string
+  application_id: number
+  application: string
+  email: string
+  name: string
+  platform: AudiencePlatform
+  auth_provider: string
+  app_version: string
+  device: string
+  country: string
+  language: string
+  source: string
+  campaign: string
+  premium: boolean
+  premium_source: '' | 'store' | 'grant' | 'trial'
+  premium_until: string | null
+  sessions: number
+  first_seen_at: string
+  last_seen_at: string
+  active: boolean
+  deleted_at: string | null
+  is_demo: boolean
+}
+
+export interface AppUserProfile extends AppUser {
+  properties: Record<string, unknown>
+  events: { name: string; at: string; properties: Record<string, unknown> }[]
+  event_counts: Record<string, number>
+  crashes: { group_id: number; title: string; app_version: string; at: string }[]
+  feedback: { id: number; category: string; message: string; at: string }[]
+  push_devices: number
+}
+
+export interface Page<T> {
+  items: T[]
+  total: number
+  page: number
+  pages: number
+  per_page: number
+}
+
+export interface AudienceBucket {
+  key: string
+  users: number
+  active: number
+  pro: number
+}
+
+export interface AudienceStats {
+  total: number
+  active: number
+  active_30d: number
+  new_30d: number
+  pro: number
+  deleted: number
+  active_window_days: number
+  platform: AudienceBucket[]
+  country: AudienceBucket[]
+  provider: AudienceBucket[]
+  versions: { platform: string; users: number; versions: { version: string; users: number }[] }[]
+  daily: { day: string; signups: number; active: number }[]
+}
+
+export interface DeletedUsers {
+  total: number
+  last_30_days: number
+  by_reason: Record<string, number>
+  items: {
+    id: number
+    application: string
+    platform: string
+    first_seen_at: string
+    deleted_at: string
+    reason: string
+    note: string
+    was_premium: boolean
+    source: string
+  }[]
+}
+
+export interface PremiumData {
+  total_users: number
+  premium_count: number
+  non_premium: number
+  conversion: number | null
+  breakdown: { store: number; grant: number; trial: number }
+  expiring_7d: number
+  users: AppUser[]
+}
+
+export interface SourceRow {
+  source: string
+  users: number
+  active: number
+  premium: number
+  returning: number
+  conversion: number | null
+  retention: number | null
+  avg_sessions: number
+}
+
+export interface SourcesData {
+  days: number
+  rows: SourceRow[]
+  total: number
+  campaigns: { source: string; campaign: string; users: number }[]
+  events: { name: string; count: number }[]
+}
+
+export type FeedbackStatus = 'new' | 'in_progress' | 'resolved'
+
+export interface FeedbackItem {
+  id: number
+  application: string
+  user_id: number | null
+  user: string
+  email: string
+  category: 'bug' | 'idea' | 'question' | 'praise' | 'other'
+  message: string
+  rating: number | null
+  status: FeedbackStatus
+  platform: string
+  app_version: string
+  created_at: string
+}
+
+export interface FeedbackData {
+  counts: Record<FeedbackStatus, number>
+  average_rating: number | null
+  ratings: number
+  items: FeedbackItem[]
+}
+
+export interface CrashGroup {
+  id: number
+  application: string
+  title: string
+  platform: string
+  last_version: string
+  occurrences: number
+  users_affected: number
+  first_seen_at: string
+  last_seen_at: string
+  resolved: boolean
+  resolved_at: string | null
+}
+
+export interface CrashesData {
+  open: number
+  resolved: number
+  crashes_30d: number
+  daily: { day: string; count: number }[]
+  items: CrashGroup[]
+}
+
+export interface CrashDetail extends CrashGroup {
+  versions: { version: string; count: number }[]
+  events: {
+    id: number
+    message: string
+    stack_trace: string
+    platform: string
+    app_version: string
+    device: string
+    at: string
+    user_id: number | null
+    user: string
+  }[]
+}
+
+export type LogLevel = 'debug' | 'info' | 'warning' | 'error'
+
+export interface LogItem {
+  id: number
+  application: string
+  level: LogLevel
+  message: string
+  context: string
+  data: Record<string, unknown>
+  platform: string
+  app_version: string
+  user_id: number | null
+  user: string
+  at: string
+}
+
+export interface LogsData {
+  counts: Record<LogLevel, number>
+  items: LogItem[]
+  has_more: boolean
+}
+
+export type PushTarget = 'all' | 'premium' | 'free' | 'inactive' | 'user'
+
+export interface PushCampaign {
+  id: number
+  application_id: number
+  application: string
+  title: string
+  body: string
+  target: PushTarget
+  recipients: number
+  delivered: number
+  failed: number
+  status: 'sending' | 'sent' | 'failed' | 'demo'
+  error: string | null
+  sent_by: string
+  created_at: string
+  is_demo: boolean
+}
+
+export interface SdkSettings {
+  ingest_key: string
+  endpoint: string
+  push_configured: boolean
+  push_project: string | null
+  users: number
+  last_seen_at: string | null
 }

@@ -8,6 +8,7 @@ import { KpiGrid } from '@/components/charts/KpiCard'
 import { SOURCE_SLOT, useChartTheme } from '@/components/charts/theme'
 import { Waterfall } from '@/components/charts/Waterfall'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { SdkCard } from '@/components/audience/SdkCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PlatformTags } from '@/components/PlatformTags'
 import { AppIcon } from '@/components/ui/AppIcon'
@@ -198,6 +199,7 @@ export default function ApplicationDetailPage() {
             <Skeleton className="m-4 h-12" />
           )}
         </Card>
+        {a && <SdkCard appId={a.id} isDemo={a.is_demo} />}
       </div>
 
       <ApplicationFormModal

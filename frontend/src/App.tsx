@@ -20,6 +20,13 @@ const ApplicationDetailPage = lazy(() => import('@/pages/ApplicationDetailPage')
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const AuthPage = lazy(() => import('@/pages/AuthPage'))
+const UsersPage = lazy(() => import('@/pages/UsersPage'))
+const PremiumPage = lazy(() => import('@/pages/PremiumPage'))
+const SourcesPage = lazy(() => import('@/pages/SourcesPage'))
+const PushPage = lazy(() => import('@/pages/PushPage'))
+const FeedbackPage = lazy(() => import('@/pages/FeedbackPage'))
+const CrashesPage = lazy(() => import('@/pages/CrashesPage'))
+const LogsPage = lazy(() => import('@/pages/LogsPage'))
 
 function PageFallback() {
   const { t } = useT()
@@ -106,6 +113,13 @@ const router = createBrowserRouter([
           { path: 'subscriptions', element: page(<SubscriptionsPage />) },
           { path: 'advertising', element: page(<AdvertisingPage />) },
           { path: 'insights', element: page(<InsightsPage />) },
+          { path: 'users', element: page(<UsersPage />) },
+          { path: 'premium', element: page(<PremiumPage />) },
+          { path: 'sources', element: page(<SourcesPage />) },
+          { path: 'push', element: page(<PushPage />) },
+          { path: 'feedback', element: page(<FeedbackPage />) },
+          { path: 'crashes', element: page(<CrashesPage />) },
+          { path: 'logs', element: page(<LogsPage />) },
           { path: 'applications', element: page(<ApplicationsPage />) },
           { path: 'applications/:id', element: page(<ApplicationDetailPage />) },
           { path: 'integrations', element: page(<IntegrationsPage />) },

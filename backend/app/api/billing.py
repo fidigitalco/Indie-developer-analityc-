@@ -88,8 +88,8 @@ def checkout(request: Request, db: DB, owner: OwnerMembership):
             "line_items[0][price]": cfg.billing_stripe_price_id,
             "line_items[0][quantity]": "1",
             "subscription_data[metadata][workspace_id]": str(ws.id),
-            "success_url": f"{base}/settings?billing=success",
-            "cancel_url": f"{base}/settings?billing=cancelled",
+            "success_url": f"{base}/settings?tab=plan&billing=success",
+            "cancel_url": f"{base}/settings?tab=plan&billing=cancelled",
         },
     )
     return {"url": session["url"]}
@@ -103,7 +103,7 @@ def portal(request: Request, owner: OwnerMembership):
     session = _stripe(
         "POST",
         "/billing_portal/sessions",
-        {"customer": ws.stripe_customer_id, "return_url": f"{_base_url(request)}/settings"},
+        {"customer": ws.stripe_customer_id, "return_url": f"{_base_url(request)}/settings?tab=plan"},
     )
     return {"url": session["url"]}
 

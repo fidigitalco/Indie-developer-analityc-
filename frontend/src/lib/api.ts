@@ -1,5 +1,21 @@
 import type {
   AnalyticsResponse,
+  AppUser,
+  AppUserProfile,
+  AudienceStats,
+  CrashDetail,
+  CrashesData,
+  DeletedUsers,
+  FeedbackData,
+  FeedbackStatus,
+  LogsData,
+  Page,
+  PlanInfo,
+  PremiumData,
+  PushCampaign,
+  PushTarget,
+  SdkSettings,
+  SourcesData,
   AppNotification,
   Application,
   ApplicationInput,
@@ -88,6 +104,13 @@ function qs(q: PeriodQuery): string {
 
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) })
 
+/** Query string from an object, skipping empty values. */
+function params(q: Record<string, string | number | boolean | null | undefined>): string {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(q)) if (v !== null && v !== undefined && v !== '') p.set(k, String(v))
+  return p.toString()
+}
+
 export const api = {
   auth: {
     me: () => request<AuthPayload>('/api/auth/me'),
@@ -139,6 +162,52 @@ export const api = {
   markAllRead: () => request<void>('/api/notifications/read-all', { method: 'POST' }),
   testEmail: () => request<{ sent_to: string }>('/api/notifications/test-email', { method: 'POST' }),
   refreshFx: () => request<{ days: number; latest: string | null }>('/api/fx/refresh', { method: 'POST' }),
+
+  // ----------------------------------------------------------- audience (Pro modules)
+  audienceUsers: (q: Record<string, string | number | boolean | null | undefined>) =>
+    request<Page<AppUser>>(`/api/audience/users?${params(q)}`),
+  audienceStats: (appId: number | null) => request<AudienceStats>(`/api/audience/stats?${params({ app_id: appId })}`),
+  audienceUser: (id: number) => request<AppUserProfile>(`/api/audience/users/${id}`),
+  eraseAudienceUser: (id: number) => request<void>(`/api/audience/users/${id}`, { method: 'DELETE' }),
+  deletedUsers: (appId: number | null) => request<DeletedUsers>(`/api/audience/deleted?${params({ app_id: appId })}`),
+  premium: (appId: number | null) => request<PremiumData>(`/api/audience/premium?${params({ app_id: appId })}`),
+  sources: (appId: number | null, days: number) =>
+    request<SourcesData>(`/api/audience/sources?${params({ app_id: appId, days })}`),
+  feedback: (q: { appId: number | null; status?: string; category?: string }) =>
+    request<FeedbackData>(`/api/feedback?${params({ app_id: q.appId, status: q.status, category: q.category })}`),
+  updateFeedback: (id: number, status: FeedbackStatus) =>
+    request<{ id: number; status: FeedbackStatus }>(`/api/feedback/${id}`, { method: 'PATCH', ...json({ status }) }),
+  deleteFeedback: (id: number) => request<void>(`/api/feedback/${id}`, { method: 'DELETE' }),
+  crashes: (appId: number | null, status: 'open' | 'resolved' | 'all') =>
+    request<CrashesData>(`/api/crashes?${params({ app_id: appId, status })}`),
+  crash: (id: number) => request<CrashDetail>(`/api/crashes/${id}`),
+  resolveCrash: (id: number, resolved: boolean) =>
+    request<{ id: number; resolved: boolean }>(`/api/crashes/${id}`, { method: 'PATCH', ...json({ resolved }) }),
+  deleteCrash: (id: number) => request<void>(`/api/crashes/${id}`, { method: 'DELETE' }),
+  logs: (q: { appId: number | null; level?: string; q?: string; beforeId?: number }) =>
+    request<LogsData>(`/api/logs?${params({ app_id: q.appId, level: q.level, q: q.q, before_id: q.beforeId })}`),
+  deleteLog: (id: number) => request<void>(`/api/logs/${id}`, { method: 'DELETE' }),
+  clearLogs: (appId: number | null, level?: string) =>
+    request<{ deleted: number }>(`/api/logs?${params({ app_id: appId, level })}`, { method: 'DELETE' }),
+  pushCampaigns: (appId: number | null) => request<PushCampaign[]>(`/api/push/campaigns?${params({ app_id: appId })}`),
+  pushAudience: (applicationId: number, target: PushTarget, userId?: number | null) =>
+    request<{ users: number; devices: number; push_configured: boolean }>(
+      `/api/push/audience?${params({ application_id: applicationId, target, user_id: userId })}`,
+    ),
+  sendPush: (body: { application_id: number; title: string; body: string; target: PushTarget; user_id?: number | null }) =>
+    request<PushCampaign>('/api/push/campaigns', { method: 'POST', ...json(body) }),
+  sdk: (appId: number) => request<SdkSettings>(`/api/applications/${appId}/sdk`),
+  rotateSdkKey: (appId: number) => request<SdkSettings>(`/api/applications/${appId}/sdk/rotate`, { method: 'POST' }),
+  setPushCredential: (appId: number, serviceAccountJson: string) =>
+    request<SdkSettings>(`/api/applications/${appId}/push`, {
+      method: 'PUT',
+      ...json({ service_account_json: serviceAccountJson }),
+    }),
+  clearPushCredential: (appId: number) => request<SdkSettings>(`/api/applications/${appId}/push`, { method: 'DELETE' }),
+
+  billing: () => request<PlanInfo>('/api/billing'),
+  checkout: () => request<{ url: string }>('/api/billing/checkout', { method: 'POST' }),
+  billingPortal: () => request<{ url: string }>('/api/billing/portal', { method: 'POST' }),
 
   resetDemo: () => request<void>('/api/demo/reset', { method: 'POST' }),
   clearDemo: () => request<void>('/api/demo/clear', { method: 'POST' }),
