@@ -5,6 +5,7 @@ import { Button, IconButton } from '@/components/ui/Button'
 import { useAuth } from '@/context/AuthContext'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { HelpProvider } from '@/help/HelpContext'
+import { RealDataMoment } from '@/onboarding/RealDataMoment'
 import { useT } from '@/i18n/I18nProvider'
 import { ApiError } from '@/lib/api'
 import { Logo, SidebarContent } from './Sidebar'
@@ -57,6 +58,7 @@ export function AppShell() {
           <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-12 pt-5 sm:px-6 lg:px-8 lg:pt-6">
             <ApiOfflineBanner />
             <Outlet />
+          <RealDataMoment />
           </main>
         </div>
       </div>

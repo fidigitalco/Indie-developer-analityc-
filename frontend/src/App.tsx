@@ -28,6 +28,7 @@ const FeedbackPage = lazy(() => import('@/pages/FeedbackPage'))
 const CrashesPage = lazy(() => import('@/pages/CrashesPage'))
 const LogsPage = lazy(() => import('@/pages/LogsPage'))
 const HelpPage = lazy(() => import('@/pages/HelpPage'))
+const LandingPage = lazy(() => import('@/pages/LandingPage'))
 
 function PageFallback() {
   const { t } = useT()
@@ -62,7 +63,16 @@ function RequireAuth() {
   const { state } = useAuth()
   const location = useLocation()
   if (state.status === 'loading') return <FullPageLoading />
-  if (state.status === 'signed-out') return <Navigate to="/login" replace state={{ from: location }} />
+  if (state.status === 'signed-out') {
+    // Visitors who are not signed in see the landing page at the root, and the sign-in page elsewhere.
+    if (location.pathname === '/')
+      return (
+        <Suspense fallback={<FullPageLoading />}>
+          <LandingPage />
+        </Suspense>
+      )
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
   const userId = state.session.user.id
   return (
     // Keyed by user so nothing from a previous account survives a sign-in on the same browser.
@@ -87,6 +97,15 @@ function PublicOnly({ children }: { children: ReactNode }) {
 }
 
 const router = createBrowserRouter([
+  {
+    // The landing page, also reachable when signed in.
+    path: 'welcome',
+    element: (
+      <Suspense fallback={<FullPageLoading />}>
+        <LandingPage />
+      </Suspense>
+    ),
+  },
   {
     path: 'login',
     element: (

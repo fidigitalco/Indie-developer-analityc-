@@ -172,6 +172,20 @@ npm run build
 - In-app notification center, plus loading, empty and error states on every page.
   Responsive from 360 px up, with keyboard-accessible dialogs and menus.
 
+## Landing page and onboarding
+
+- **Landing page:** visitors who are not signed in see a public page at `/` (features, how it works,
+  privacy, Free vs Pro, FAQ, language picker); signed-in users get the dashboard there. It is also at
+  `/welcome` for everyone. Text: `frontend/src/landing/content.ts` (English and Azerbaijani; other
+  languages show English).
+- **Setup checklist:** a card at the top of the dashboard ticks each step from the workspace's real
+  state: an own (non-demo) app exists, a live integration is `connected`, the SDK has sent data for one
+  of your apps, and e-mail alerts are on (this step appears only when SMTP is configured). It hides
+  itself when everything is done, or when the user closes it (per workspace, in `localStorage`).
+- **First real data:** the first time a live integration has synced, a dialog says which providers
+  synced and how many records came in, and offers the workspace owner to remove the demo data still
+  mixed in. Shown once per workspace.
+
 ## Help, tour and FAQ
 
 - **Guided tour:** opens once per user after the first sign-in and walks through the sidebar sections,

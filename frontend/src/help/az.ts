@@ -8,6 +8,29 @@ const INTEGRATIONS = 'İnteqrasiyalar → provayder kartı → Qoş'
 const SDK_PLACE = 'Tətbiqlər → tətbiqiniz → SDK (ingest açarı), sonra tətbiqinizdəki SDK çağırışları'
 
 const az: HelpContent = {
+  onboarding: {
+    title: 'DevPulse-u qur',
+    progress: '{done} / {total} tamamlandı',
+    hide: 'Gizlət',
+    done: 'Tamamlandı',
+    steps: {
+      app: { title: 'Tətbiqini əlavə et', body: 'Ad, platformalar və bundle ID.', action: 'Tətbiq əlavə et' },
+      integration: { title: 'Mağaza və ya reklam hesabını qoş', body: 'App Store, Google Play, AdMob, RevenueCat və ya Stripe.', action: 'Qoş' },
+      sdk: { title: 'SDK-dan məlumat al', body: 'İstifadəçilər, mənbələr, çökmələr, loglar və rəylər.', action: 'Açarı al' },
+      alerts: { title: 'E-poçt xəbərdarlıqlarını aç', body: 'Həftəlik xülasə, kəskin dəyişikliklər və sinxronizasiya xətaları.', action: 'Ayarları aç' },
+    },
+    real: {
+      title: 'Real məlumatların gəldi',
+      body: '{providers} sinxronlaşdı. Bundan sonra idarə paneli sənin öz rəqəmlərini göstərir və hər gün yenilənir.',
+      records: 'Son sinxronizasiyada {n} qeyd idxal olundu.',
+      demoLeft: 'Demo tətbiqlər hələ də sənin rəqəmlərinə qarışıb. Yalnız öz məlumatlarını görmək üçün onları sil.',
+      memberNote: 'Demo məlumatları silmək üçün iş sahəsinin sahibinə müraciət et (Ayarlar bölməsi).',
+      removeDemo: 'Demo məlumatları sil',
+      keep: 'Hələlik saxla',
+      removed: 'Demo məlumatlar silindi',
+      open: 'Panelimə bax',
+    },
+  },
   ui: {
     pageTitle: 'Kömək və bələdçi',
     pageDesc: 'Hər səhifə nə göstərir, məlumat haradan gəlir, hansı açar haradan alınır və haraya yazılır',

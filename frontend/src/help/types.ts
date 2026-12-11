@@ -123,7 +123,36 @@ export interface HelpUi {
   openPage: string
 }
 
+export interface OnboardingStep {
+  title: string
+  body: string
+  action: string
+}
+
+export interface OnboardingText {
+  title: string
+  /** {done} and {total}. */
+  progress: string
+  hide: string
+  done: string
+  steps: { app: OnboardingStep; integration: OnboardingStep; sdk: OnboardingStep; alerts: OnboardingStep }
+  real: {
+    title: string
+    /** {providers}. */
+    body: string
+    /** {n}: records imported by the latest sync. */
+    records: string
+    demoLeft: string
+    memberNote: string
+    removeDemo: string
+    keep: string
+    removed: string
+    open: string
+  }
+}
+
 export interface HelpContent {
+  onboarding: OnboardingText
   ui: HelpUi
   tour: TourStep[]
   setup: SetupStep[]

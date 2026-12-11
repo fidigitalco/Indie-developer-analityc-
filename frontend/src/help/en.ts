@@ -33,6 +33,29 @@ devpulse.feedback('The app freezes', { category: 'bug', rating: 2 })
 // Header: X-DevPulse-Key: dpk_…   (see docs/SDK.md)`
 
 const en: HelpContent = {
+  onboarding: {
+    title: 'Set up DevPulse',
+    progress: '{done} of {total} done',
+    hide: 'Hide',
+    done: 'Done',
+    steps: {
+      app: { title: 'Add your app', body: 'Name, platforms and bundle ID.', action: 'Add an app' },
+      integration: { title: 'Connect a store or ad account', body: 'App Store, Google Play, AdMob, RevenueCat or Stripe.', action: 'Connect' },
+      sdk: { title: 'Receive data from the SDK', body: 'Users, sources, crashes, logs and feedback.', action: 'Get the key' },
+      alerts: { title: 'Turn on e-mail alerts', body: 'Weekly digest, anomalies and sync errors.', action: 'Open Settings' },
+    },
+    real: {
+      title: 'Your real data has arrived',
+      body: '{providers} synced. From now on the dashboard shows your own numbers, refreshed every day.',
+      records: '{n} records imported in the latest sync.',
+      demoLeft: 'Demo apps are still mixed in with your numbers. Remove them to see only your own data.',
+      memberNote: 'Ask the workspace owner to remove the demo data in Settings.',
+      removeDemo: 'Remove demo data',
+      keep: 'Keep for now',
+      removed: 'Demo data removed',
+      open: 'See my dashboard',
+    },
+  },
   ui: {
     pageTitle: 'Help & guide',
     pageDesc: 'What each page shows, where its data comes from, and which keys go where',

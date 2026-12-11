@@ -19,6 +19,7 @@ import { ChangeCell, DataTable } from '@/components/ui/Table'
 import { useWorkspace } from '@/context/WorkspaceContext'
 import { useAnalytics, useMoneyFormatters } from '@/hooks/useAnalytics'
 import { useT } from '@/i18n/I18nProvider'
+import { OnboardingChecklist } from '@/onboarding/OnboardingChecklist'
 import { api } from '@/lib/api'
 import { formatNumber, formatPercent, formatRange } from '@/lib/format'
 import type { BreakdownItem } from '@/lib/types'
@@ -38,12 +39,15 @@ export default function DashboardPage() {
   const SOURCE_SERIES: SeriesDef[] = SOURCE_ORDER.map((k) => ({ key: k, label: tx(`source.${k}`, SOURCE_LABEL[k]), slot: SOURCE_SLOT[k] }))
 
   const header = (
-    <PageHeader
-      title={t('dash.title')}
-      description={data ? t('dash.descPeriod', { range: formatRange(data.period.start, data.period.end) }) : t('dash.desc')}
-      filters
-      fetching={fetching && !loading}
-    />
+    <>
+      <PageHeader
+        title={t('dash.title')}
+        description={data ? t('dash.descPeriod', { range: formatRange(data.period.start, data.period.end) }) : t('dash.desc')}
+        filters
+        fetching={fetching && !loading}
+      />
+      <OnboardingChecklist />
+    </>
   )
 
   if (error && !data) {
