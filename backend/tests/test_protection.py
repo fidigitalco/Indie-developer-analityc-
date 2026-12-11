@@ -22,7 +22,9 @@ def _api_routes() -> list[tuple[str, str]]:
     return sorted((m.upper(), p) for p, ops in paths.items() if p.startswith("/api/") for m in ops)
 
 
-PROTECTED = [r for r in _api_routes() if r not in PUBLIC]
+# SDK endpoints are authenticated by the application's ingest key instead of a session.
+INGEST = [r for r in _api_routes() if r[1].startswith("/api/ingest/")]
+PROTECTED = [r for r in _api_routes() if r not in PUBLIC and r not in INGEST]
 
 
 def _concrete(path: str) -> str:
@@ -57,3 +59,11 @@ def test_unauthenticated_request_is_rejected(anon, method, path):
 def test_public_routes_need_no_session(anon, method, path):
     res = anon.request(method, path, json={} if method == "POST" else None)
     assert res.status_code != 401 or path == "/api/auth/login"
+
+
+@pytest.mark.parametrize(("method", "path"), INGEST)
+def test_ingest_routes_require_the_ingest_key(anon, method, path):
+    assert anon.request(method, path, json={}).status_code == 401
+    res = anon.request(method, path, json={}, headers={"X-DevPulse-Key": "dpk_wrong"})
+    assert res.status_code == 401
+    assert res.json() == {"detail": "Unknown ingest key."}

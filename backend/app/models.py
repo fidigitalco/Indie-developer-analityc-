@@ -57,6 +57,11 @@ class Workspace(Base):
     week_starts_on: Mapped[str] = mapped_column(String(10), default="monday")
     # Day the demo metrics were last regenerated so that the demo window ends today.
     demo_refreshed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # free | pro (see app.plans). plan_until: end of the paid period, null = no end date.
+    plan: Mapped[str] = mapped_column(String(16), default="free", server_default="free")
+    plan_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -101,6 +106,12 @@ class Application(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     # Parameters the demo generator uses for this app; null for user-created apps.
     demo_profile: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Write-only key the app's SDK sends with ingest requests. Not a secret (it ships inside the
+    # app), it only allows adding users, events, crashes, logs and feedback to this application.
+    ingest_key: Mapped[str | None] = mapped_column(String(48), unique=True, index=True, nullable=True)
+    # Firebase Cloud Messaging service account, encrypted (app.security). push_project: its project id.
+    push_credential: Mapped[str | None] = mapped_column(Text, nullable=True)
+    push_project: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
@@ -291,3 +302,177 @@ class Notification(Base):
     link: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+# --------------------------------------------------------------------------- audience (SDK data)
+class AppUser(Base):
+    """An end user of one of the workspace's apps, as reported by the DevPulse SDK."""
+
+    __tablename__ = "app_users"
+    __table_args__ = (
+        UniqueConstraint("application_id", "external_id", name="uq_app_user"),
+        Index("ix_app_users_ws_seen", "workspace_id", "last_seen_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
+    external_id: Mapped[str] = mapped_column(String(128))  # the app's own user id (or a device id)
+    email: Mapped[str] = mapped_column(String(255), default="")
+    name: Mapped[str] = mapped_column(String(160), default="")
+    platform: Mapped[str] = mapped_column(String(16), default="unknown")  # ios | android | web | unknown
+    auth_provider: Mapped[str] = mapped_column(String(32), default="")
+    app_version: Mapped[str] = mapped_column(String(40), default="")
+    device: Mapped[str] = mapped_column(String(120), default="")
+    country: Mapped[str] = mapped_column(String(2), default="")
+    language: Mapped[str] = mapped_column(String(12), default="")
+    source: Mapped[str] = mapped_column(String(64), default="")  # acquisition: instagram, store, …
+    campaign: Mapped[str] = mapped_column(String(120), default="")
+    premium: Mapped[bool] = mapped_column(Boolean, default=False)
+    premium_source: Mapped[str] = mapped_column(String(16), default="")  # store | grant | trial
+    premium_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    properties: Mapped[dict] = mapped_column(JSON, default=dict)
+    sessions: Mapped[int] = mapped_column(Integer, default=0)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime)
+    # Set when the app reports the account was deleted; personal fields are cleared then.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    delete_reason: Mapped[str] = mapped_column(String(32), default="")
+    delete_note: Mapped[str] = mapped_column(String(500), default="")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AppEvent(Base):
+    __tablename__ = "app_events"
+    __table_args__ = (Index("ix_app_events_app_time", "application_id", "occurred_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    app_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(64))
+    platform: Mapped[str] = mapped_column(String(16), default="")
+    properties: Mapped[dict] = mapped_column(JSON, default=dict)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CrashGroup(Base):
+    """Crashes with the same fingerprint (exception type + top stack frames) grouped together."""
+
+    __tablename__ = "crash_groups"
+    __table_args__ = (UniqueConstraint("application_id", "fingerprint", name="uq_crash_group"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    fingerprint: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(300))
+    platform: Mapped[str] = mapped_column(String(16), default="")
+    last_version: Mapped[str] = mapped_column(String(40), default="")
+    occurrences: Mapped[int] = mapped_column(Integer, default=0)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    events: Mapped[list["CrashEvent"]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", order_by="CrashEvent.id.desc()"
+    )
+
+
+class CrashEvent(Base):
+    __tablename__ = "crash_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("crash_groups.id", ondelete="CASCADE"), index=True)
+    app_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    message: Mapped[str] = mapped_column(Text)
+    stack_trace: Mapped[str] = mapped_column(Text, default="")
+    platform: Mapped[str] = mapped_column(String(16), default="")
+    app_version: Mapped[str] = mapped_column(String(40), default="")
+    device: Mapped[str] = mapped_column(String(120), default="")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime)
+
+    group: Mapped[CrashGroup] = relationship(back_populates="events")
+
+
+class LogEntry(Base):
+    __tablename__ = "log_entries"
+    __table_args__ = (Index("ix_logs_ws_time", "workspace_id", "occurred_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
+    app_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id", ondelete="SET NULL"), nullable=True
+    )
+    level: Mapped[str] = mapped_column(String(10), default="info")  # debug | info | warning | error
+    message: Mapped[str] = mapped_column(Text)
+    context: Mapped[str] = mapped_column(String(200), default="")  # screen, endpoint, module
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    platform: Mapped[str] = mapped_column(String(16), default="")
+    app_version: Mapped[str] = mapped_column(String(40), default="")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    app_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id", ondelete="SET NULL"), nullable=True
+    )
+    email: Mapped[str] = mapped_column(String(255), default="")
+    # bug | idea | question | praise | other
+    category: Mapped[str] = mapped_column(String(16), default="other")
+    message: Mapped[str] = mapped_column(Text)
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1..5
+    status: Mapped[str] = mapped_column(String(16), default="new")  # new | in_progress | resolved
+    platform: Mapped[str] = mapped_column(String(16), default="")
+    app_version: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PushDevice(Base):
+    """A push token (FCM registration token) the SDK registered for an app user."""
+
+    __tablename__ = "push_devices"
+    __table_args__ = (UniqueConstraint("application_id", "token", name="uq_push_token"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    app_user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id", ondelete="CASCADE"), index=True)
+    platform: Mapped[str] = mapped_column(String(16), default="")
+    token: Mapped[str] = mapped_column(String(512))
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class PushCampaign(Base):
+    __tablename__ = "push_campaigns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(String(500))
+    target: Mapped[str] = mapped_column(String(16))  # all | premium | free | inactive | user
+    target_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id", ondelete="SET NULL"), nullable=True
+    )
+    recipients: Mapped[int] = mapped_column(Integer, default=0)  # users matched
+    delivered: Mapped[int] = mapped_column(Integer, default=0)  # tokens FCM accepted
+    failed: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="sent")  # sent | failed | demo
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sent_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)

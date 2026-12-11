@@ -9,9 +9,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
-from app.api import analytics, applications, auth, integrations, settings
+from app.api import analytics, applications, audience, auth, billing, ingest, integrations, push, settings
 from app.config import get_settings
-from app.csrf import OriginCheckMiddleware
+from app.csrf import IngestCorsMiddleware, OriginCheckMiddleware
 from app.db import SessionLocal, engine
 from app.migrate import upgrade_database
 from app.models import Notification
@@ -82,7 +82,18 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Content-Type", "Authorization", "X-Workspace-Id"],
     )
-    for r in (auth.router, settings.router, applications.router, integrations.router, analytics.router):
+    app.add_middleware(IngestCorsMiddleware)  # outermost: SDK calls from any origin
+    for r in (
+        auth.router,
+        settings.router,
+        applications.router,
+        integrations.router,
+        analytics.router,
+        ingest.router,
+        audience.router,
+        push.router,
+        billing.router,
+    ):
         app.include_router(r)
     if cfg.static_dir:
         _mount_frontend(app, Path(cfg.static_dir))

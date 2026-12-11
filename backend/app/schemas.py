@@ -99,11 +99,23 @@ class FeaturesOut(BaseModel):
     sync_interval_hours: int
 
 
+class PlanOut(BaseModel):
+    plan: str
+    effective_plan: str
+    plan_until: datetime | None
+    features: list[str]
+    pro_features: list[str]
+    billing_configured: bool
+    managed_by_server: bool
+    has_subscription: bool
+
+
 class SettingsOut(BaseModel):
     user: UserOut
     workspace: WorkspaceOut
     currencies: list[CurrencyOut]
     features: FeaturesOut
+    plan: PlanOut
 
 
 # ------------------------------------------------------------- applications

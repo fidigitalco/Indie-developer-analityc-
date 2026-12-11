@@ -1,0 +1,742 @@
+"""Admin views over SDK data: users, premium, sources, feedback, crashes, logs, and the SDK key."""
+
+import json
+from datetime import datetime, timedelta
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import Select, and_, case, delete, distinct, func, or_, select
+
+from app.api.deps import DB, WS, OwnerMembership
+from app.api.ingest import anonymize
+from app.integrations.base import InvalidCredentials
+from app.integrations.google_auth import parse_service_account
+from app.models import (
+    AppEvent,
+    Application,
+    AppUser,
+    CrashEvent,
+    CrashGroup,
+    Feedback,
+    LogEntry,
+    PushDevice,
+)
+from app.plans import require_feature
+from app.security import encrypt_credentials
+from app.services.audience import ensure_ingest_key, new_ingest_key
+
+router = APIRouter(prefix="/api", tags=["audience"])
+
+ACTIVE_DAYS = 7
+AppId = Annotated[int | None, Query()]
+
+
+def _app_filter(db, ws, app_id: int | None, column):
+    if app_id is None:
+        return column.in_(select(Application.id).where(Application.workspace_id == ws.id))
+    app = db.get(Application, app_id)
+    if app is None or app.workspace_id != ws.id:
+        raise HTTPException(404, "Application not found")
+    return column == app_id
+
+
+def _app_names(db, ws) -> dict[int, str]:
+    return dict(
+        db.execute(select(Application.id, Application.name).where(Application.workspace_id == ws.id)).all()
+    )
+
+
+def _user_out(u: AppUser, names: dict[int, str], now: datetime) -> dict:
+    return {
+        "id": u.id,
+        "external_id": u.external_id,
+        "application_id": u.application_id,
+        "application": names.get(u.application_id, ""),
+        "email": u.email,
+        "name": u.name,
+        "platform": u.platform,
+        "auth_provider": u.auth_provider,
+        "app_version": u.app_version,
+        "device": u.device,
+        "country": u.country,
+        "language": u.language,
+        "source": u.source,
+        "campaign": u.campaign,
+        "premium": _is_premium(u, now),
+        "premium_source": u.premium_source,
+        "premium_until": u.premium_until,
+        "sessions": u.sessions,
+        "first_seen_at": u.first_seen_at,
+        "last_seen_at": u.last_seen_at,
+        "active": u.last_seen_at >= now - timedelta(days=ACTIVE_DAYS),
+        "deleted_at": u.deleted_at,
+        "is_demo": u.is_demo,
+    }
+
+
+def _is_premium(u: AppUser, now: datetime) -> bool:
+    return u.premium and (u.premium_until is None or u.premium_until > now)
+
+
+def _premium_clause(now: datetime):
+    return and_(AppUser.premium.is_(True), or_(AppUser.premium_until.is_(None), AppUser.premium_until > now))
+
+
+# ------------------------------------------------------------------------------------- users
+@router.get("/audience/users")
+def list_users(
+    db: DB,
+    ws: require_feature("users"),
+    app_id: AppId = None,
+    q: str = "",
+    platform: str = "",
+    premium: bool | None = None,
+    status: Literal["all", "active", "inactive"] = "all",
+    sort: Literal["last_seen", "first_seen", "sessions"] = "last_seen",
+    page: Annotated[int, Query(ge=1)] = 1,
+    per_page: Annotated[int, Query(ge=1, le=200)] = 50,
+):
+    now = datetime.now()
+    stmt: Select = select(AppUser).where(
+        _app_filter(db, ws, app_id, AppUser.application_id), AppUser.deleted_at.is_(None)
+    )
+    if q.strip():
+        like = f"%{q.strip().lower()}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(AppUser.email).like(like),
+                func.lower(AppUser.name).like(like),
+                func.lower(AppUser.external_id).like(like),
+            )
+        )
+    if platform:
+        stmt = stmt.where(AppUser.platform == platform)
+    if premium is True:
+        stmt = stmt.where(_premium_clause(now))
+    elif premium is False:
+        stmt = stmt.where(~_premium_clause(now))
+    cutoff = now - timedelta(days=ACTIVE_DAYS)
+    if status == "active":
+        stmt = stmt.where(AppUser.last_seen_at >= cutoff)
+    elif status == "inactive":
+        stmt = stmt.where(AppUser.last_seen_at < cutoff)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    order = {
+        "last_seen": AppUser.last_seen_at.desc(),
+        "first_seen": AppUser.first_seen_at.desc(),
+        "sessions": AppUser.sessions.desc(),
+    }[sort]
+    rows = db.scalars(stmt.order_by(order, AppUser.id.desc()).offset((page - 1) * per_page).limit(per_page))
+    names = _app_names(db, ws)
+    return {
+        "items": [_user_out(u, names, now) for u in rows],
+        "total": total,
+        "page": page,
+        "pages": max(1, -(-total // per_page)),
+        "per_page": per_page,
+    }
+
+
+def _buckets(db, base, column, now, limit: int = 12) -> list[dict]:
+    cutoff = now - timedelta(days=ACTIVE_DAYS)
+    rows = db.execute(
+        select(
+            column,
+            func.count(),
+            func.sum(case((AppUser.last_seen_at >= cutoff, 1), else_=0)),
+            func.sum(case((_premium_clause(now), 1), else_=0)),
+        )
+        .where(base)
+        .group_by(column)
+        .order_by(func.count().desc())
+        .limit(limit)
+    ).all()
+    return [{"key": k or "", "users": n, "active": int(a or 0), "pro": int(p or 0)} for k, n, a, p in rows]
+
+
+@router.get("/audience/stats")
+def user_stats(db: DB, ws: require_feature("users"), app_id: AppId = None):
+    now = datetime.now()
+    in_app = _app_filter(db, ws, app_id, AppUser.application_id)
+    base = and_(in_app, AppUser.deleted_at.is_(None))
+
+    def count(*where) -> int:
+        return db.scalar(select(func.count()).select_from(AppUser).where(*where)) or 0
+
+    start = (now - timedelta(days=29)).date()
+    signups = _by_day(
+        db.execute(
+            select(func.date(AppUser.first_seen_at), func.count())
+            .where(in_app, AppUser.first_seen_at >= datetime.combine(start, datetime.min.time()))
+            .group_by(func.date(AppUser.first_seen_at))
+        ).all()
+    )
+    dau = _by_day(
+        db.execute(
+            select(func.date(AppEvent.occurred_at), func.count(distinct(AppEvent.app_user_id)))
+            .where(
+                _app_filter(db, ws, app_id, AppEvent.application_id),
+                AppEvent.occurred_at >= datetime.combine(start, datetime.min.time()),
+            )
+            .group_by(func.date(AppEvent.occurred_at))
+        ).all()
+    )
+    days = [start + timedelta(days=i) for i in range(30)]
+    versions: dict[str, dict[str, int]] = {}
+    for plat, ver, n in db.execute(
+        select(AppUser.platform, AppUser.app_version, func.count())
+        .where(base)
+        .group_by(AppUser.platform, AppUser.app_version)
+    ):
+        versions.setdefault(plat or "unknown", {})[ver or ""] = n
+    return {
+        "total": count(base),
+        "active": count(base, AppUser.last_seen_at >= now - timedelta(days=ACTIVE_DAYS)),
+        "active_30d": count(base, AppUser.last_seen_at >= now - timedelta(days=30)),
+        "new_30d": count(base, AppUser.first_seen_at >= now - timedelta(days=30)),
+        "pro": count(base, _premium_clause(now)),
+        "deleted": count(in_app, AppUser.deleted_at.is_not(None)),
+        "active_window_days": ACTIVE_DAYS,
+        "platform": _buckets(db, base, AppUser.platform, now),
+        "country": _buckets(db, base, AppUser.country, now, 15),
+        "provider": _buckets(db, base, AppUser.auth_provider, now),
+        "versions": [
+            {
+                "platform": plat,
+                "users": sum(v.values()),
+                "versions": sorted(
+                    ({"version": k, "users": n} for k, n in v.items()),
+                    key=lambda x: _version_key(x["version"]),
+                    reverse=True,
+                ),
+            }
+            for plat, v in sorted(versions.items())
+        ],
+        "daily": [
+            {"day": d.isoformat(), "signups": signups.get(str(d), 0), "active": dau.get(str(d), 0)}
+            for d in days
+        ],
+    }
+
+
+def _by_day(rows) -> dict[str, int]:
+    """SQLite returns date() as text, PostgreSQL as a date: key by the ISO string either way."""
+    return {str(k): n for k, n in rows}
+
+
+def _version_key(v: str) -> tuple:
+    parts = []
+    for p in v.replace("-", ".").split("."):
+        parts.append((0, int(p), "") if p.isdigit() else (-1, 0, p))
+    return tuple(parts)
+
+
+@router.get("/audience/users/{user_id}")
+def user_profile(db: DB, ws: require_feature("users"), user_id: int):
+    u = db.get(AppUser, user_id)
+    if u is None or u.workspace_id != ws.id:
+        raise HTTPException(404, "User not found")
+    now = datetime.now()
+    out = _user_out(u, _app_names(db, ws), now)
+    events = db.scalars(
+        select(AppEvent).where(AppEvent.app_user_id == u.id).order_by(AppEvent.occurred_at.desc()).limit(25)
+    )
+    crashes = db.execute(
+        select(CrashEvent, CrashGroup.title)
+        .join(CrashGroup)
+        .where(CrashEvent.app_user_id == u.id)
+        .order_by(CrashEvent.occurred_at.desc())
+        .limit(10)
+    ).all()
+    feedback = db.scalars(
+        select(Feedback).where(Feedback.app_user_id == u.id).order_by(Feedback.created_at.desc()).limit(10)
+    )
+    out.update(
+        properties=u.properties or {},
+        events=[{"name": e.name, "at": e.occurred_at, "properties": e.properties} for e in events],
+        event_counts=dict(
+            db.execute(
+                select(AppEvent.name, func.count())
+                .where(AppEvent.app_user_id == u.id)
+                .group_by(AppEvent.name)
+                .order_by(func.count().desc())
+                .limit(10)
+            ).all()
+        ),
+        crashes=[
+            {"group_id": c.group_id, "title": t, "app_version": c.app_version, "at": c.occurred_at}
+            for c, t in crashes
+        ],
+        feedback=[
+            {"id": f.id, "category": f.category, "message": f.message, "at": f.created_at} for f in feedback
+        ],
+        push_devices=db.scalar(
+            select(func.count()).select_from(PushDevice).where(PushDevice.app_user_id == u.id)
+        ),
+    )
+    return out
+
+
+@router.delete("/audience/users/{user_id}", status_code=204)
+def erase_user(db: DB, ws: require_feature("users"), user_id: int):
+    """Erase a user's personal data (e.g. on a GDPR request). The anonymous row stays counted."""
+    u = db.get(AppUser, user_id)
+    if u is None or u.workspace_id != ws.id:
+        raise HTTPException(404, "User not found")
+    if u.deleted_at is None:
+        anonymize(db, u, "", "Erased from DevPulse")
+    db.commit()
+
+
+@router.get("/audience/deleted")
+def deleted_users(db: DB, ws: require_feature("users"), app_id: AppId = None):
+    in_app = _app_filter(db, ws, app_id, AppUser.application_id)
+    deleted = and_(in_app, AppUser.deleted_at.is_not(None))
+    since = datetime.now() - timedelta(days=30)
+    rows = db.scalars(select(AppUser).where(deleted).order_by(AppUser.deleted_at.desc()).limit(100))
+    names = _app_names(db, ws)
+    return {
+        "total": db.scalar(select(func.count()).select_from(AppUser).where(deleted)) or 0,
+        "last_30_days": db.scalar(
+            select(func.count()).select_from(AppUser).where(deleted, AppUser.deleted_at >= since)
+        )
+        or 0,
+        "by_reason": dict(
+            db.execute(
+                select(AppUser.delete_reason, func.count()).where(deleted).group_by(AppUser.delete_reason)
+            ).all()
+        ),
+        "items": [
+            {
+                "id": u.id,
+                "application": names.get(u.application_id, ""),
+                "platform": u.platform,
+                "first_seen_at": u.first_seen_at,
+                "deleted_at": u.deleted_at,
+                "reason": u.delete_reason,
+                "note": u.delete_note,
+                "was_premium": u.premium,
+                "source": u.source,
+            }
+            for u in rows
+        ],
+    }
+
+
+# ----------------------------------------------------------------------------------- premium
+@router.get("/audience/premium")
+def premium(db: DB, ws: require_feature("premium"), app_id: AppId = None):
+    now = datetime.now()
+    base = and_(_app_filter(db, ws, app_id, AppUser.application_id), AppUser.deleted_at.is_(None))
+    pro = and_(base, _premium_clause(now))
+    total = db.scalar(select(func.count()).select_from(AppUser).where(base)) or 0
+    pro_count = db.scalar(select(func.count()).select_from(AppUser).where(pro)) or 0
+    breakdown = {"store": 0, "grant": 0, "trial": 0}
+    for src, n in db.execute(
+        select(AppUser.premium_source, func.count()).where(pro).group_by(AppUser.premium_source)
+    ):
+        breakdown[src if src in breakdown else "store"] += n
+    soon = now + timedelta(days=7)
+    expiring = db.scalar(
+        select(func.count())
+        .select_from(AppUser)
+        .where(pro, AppUser.premium_until.is_not(None), AppUser.premium_until <= soon)
+    )
+    names = _app_names(db, ws)
+    rows = db.scalars(select(AppUser).where(pro).order_by(AppUser.last_seen_at.desc()).limit(500))
+    return {
+        "total_users": total,
+        "premium_count": pro_count,
+        "non_premium": total - pro_count,
+        "conversion": (pro_count / total) if total else None,
+        "breakdown": breakdown,
+        "expiring_7d": expiring or 0,
+        "users": [_user_out(u, names, now) for u in rows],
+    }
+
+
+# ----------------------------------------------------------------------------------- sources
+@router.get("/audience/sources")
+def sources(
+    db: DB,
+    ws: require_feature("sources"),
+    app_id: AppId = None,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+):
+    now = datetime.now()
+    since = now - timedelta(days=days)
+    in_app = _app_filter(db, ws, app_id, AppUser.application_id)
+    cohort = and_(in_app, AppUser.first_seen_at >= since)
+    rows = db.execute(
+        select(
+            AppUser.source,
+            func.count(),
+            func.sum(case((AppUser.last_seen_at >= now - timedelta(days=ACTIVE_DAYS), 1), else_=0)),
+            func.sum(case((_premium_clause(now), 1), else_=0)),
+            func.sum(case((AppUser.sessions > 1, 1), else_=0)),
+            func.avg(AppUser.sessions),
+        )
+        .where(cohort)
+        .group_by(AppUser.source)
+        .order_by(func.count().desc())
+    ).all()
+    out = []
+    for src, n, active, pro, returning, avg_sessions in rows:
+        out.append(
+            {
+                "source": src or "",
+                "users": n,
+                "active": int(active or 0),
+                "premium": int(pro or 0),
+                "returning": int(returning or 0),
+                "conversion": int(pro or 0) / n if n else None,
+                "retention": int(active or 0) / n if n else None,
+                "avg_sessions": round(float(avg_sessions or 0), 1),
+            }
+        )
+    campaigns = db.execute(
+        select(AppUser.source, AppUser.campaign, func.count())
+        .where(cohort, AppUser.campaign != "")
+        .group_by(AppUser.source, AppUser.campaign)
+        .order_by(func.count().desc())
+        .limit(20)
+    ).all()
+    events = db.execute(
+        select(AppEvent.name, func.count())
+        .where(_app_filter(db, ws, app_id, AppEvent.application_id), AppEvent.occurred_at >= since)
+        .group_by(AppEvent.name)
+        .order_by(func.count().desc())
+        .limit(15)
+    ).all()
+    return {
+        "days": days,
+        "rows": out,
+        "total": sum(r["users"] for r in out),
+        "campaigns": [{"source": s or "", "campaign": c, "users": n} for s, c, n in campaigns],
+        "events": [{"name": n, "count": c} for n, c in events],
+    }
+
+
+# ---------------------------------------------------------------------------------- feedback
+FEEDBACK_STATUSES = ("new", "in_progress", "resolved")
+
+
+@router.get("/feedback")
+def list_feedback(
+    db: DB,
+    ws: require_feature("feedback"),
+    app_id: AppId = None,
+    status: str = "",
+    category: str = "",
+):
+    base = _app_filter(db, ws, app_id, Feedback.application_id)
+    counts = {s: 0 for s in FEEDBACK_STATUSES}
+    counts.update(
+        dict(db.execute(select(Feedback.status, func.count()).where(base).group_by(Feedback.status)).all())
+    )
+    stmt = select(Feedback, AppUser).outerjoin(AppUser, AppUser.id == Feedback.app_user_id).where(base)
+    if status:
+        stmt = stmt.where(Feedback.status == status)
+    if category:
+        stmt = stmt.where(Feedback.category == category)
+    names = _app_names(db, ws)
+    rows = db.execute(stmt.order_by(Feedback.created_at.desc()).limit(300)).all()
+    ratings = db.execute(select(func.avg(Feedback.rating), func.count(Feedback.rating)).where(base)).one()
+    return {
+        "counts": counts,
+        "average_rating": round(float(ratings[0]), 2) if ratings[0] is not None else None,
+        "ratings": ratings[1],
+        "items": [
+            {
+                "id": f.id,
+                "application": names.get(f.application_id, ""),
+                "user_id": u.id if u else None,
+                "user": (u.name or u.email or u.external_id) if u else "",
+                "email": f.email,
+                "category": f.category,
+                "message": f.message,
+                "rating": f.rating,
+                "status": f.status,
+                "platform": f.platform,
+                "app_version": f.app_version,
+                "created_at": f.created_at,
+            }
+            for f, u in rows
+        ],
+    }
+
+
+class FeedbackUpdate(BaseModel):
+    status: Literal["new", "in_progress", "resolved"]
+
+
+def _feedback(db, ws, fid: int) -> Feedback:
+    f = db.get(Feedback, fid)
+    if f is None or f.workspace_id != ws.id:
+        raise HTTPException(404, "Feedback not found")
+    return f
+
+
+@router.patch("/feedback/{fid}")
+def update_feedback(db: DB, ws: require_feature("feedback"), fid: int, body: FeedbackUpdate):
+    f = _feedback(db, ws, fid)
+    f.status = body.status
+    db.commit()
+    return {"id": f.id, "status": f.status}
+
+
+@router.delete("/feedback/{fid}", status_code=204)
+def delete_feedback(db: DB, ws: require_feature("feedback"), fid: int):
+    db.delete(_feedback(db, ws, fid))
+    db.commit()
+
+
+# ----------------------------------------------------------------------------------- crashes
+def _group_out(g: CrashGroup, users: int, names: dict[int, str]) -> dict:
+    return {
+        "id": g.id,
+        "application": names.get(g.application_id, ""),
+        "title": g.title,
+        "platform": g.platform,
+        "last_version": g.last_version,
+        "occurrences": g.occurrences,
+        "users_affected": users,
+        "first_seen_at": g.first_seen_at,
+        "last_seen_at": g.last_seen_at,
+        "resolved": g.resolved_at is not None,
+        "resolved_at": g.resolved_at,
+    }
+
+
+@router.get("/crashes")
+def list_crashes(
+    db: DB,
+    ws: require_feature("crashes"),
+    app_id: AppId = None,
+    status: Literal["open", "resolved", "all"] = "open",
+):
+    base = _app_filter(db, ws, app_id, CrashGroup.application_id)
+    users = (
+        select(CrashEvent.group_id, func.count(distinct(CrashEvent.app_user_id)).label("n"))
+        .group_by(CrashEvent.group_id)
+        .subquery()
+    )
+    stmt = select(CrashGroup, users.c.n).outerjoin(users, users.c.group_id == CrashGroup.id).where(base)
+    if status == "open":
+        stmt = stmt.where(CrashGroup.resolved_at.is_(None))
+    elif status == "resolved":
+        stmt = stmt.where(CrashGroup.resolved_at.is_not(None))
+    names = _app_names(db, ws)
+    rows = db.execute(stmt.order_by(CrashGroup.last_seen_at.desc()).limit(300)).all()
+    since = datetime.now() - timedelta(days=30)
+    daily = db.execute(
+        select(func.date(CrashEvent.occurred_at), func.count())
+        .join(CrashGroup)
+        .where(base, CrashEvent.occurred_at >= since)
+        .group_by(func.date(CrashEvent.occurred_at))
+    ).all()
+    return {
+        "open": db.scalar(
+            select(func.count()).select_from(CrashGroup).where(base, CrashGroup.resolved_at.is_(None))
+        ),
+        "resolved": db.scalar(
+            select(func.count()).select_from(CrashGroup).where(base, CrashGroup.resolved_at.is_not(None))
+        ),
+        "crashes_30d": sum(n for _, n in daily),
+        "daily": [{"day": str(d), "count": n} for d, n in sorted(daily)],
+        "items": [_group_out(g, n or 0, names) for g, n in rows],
+    }
+
+
+def _crash_group(db, ws, gid: int) -> CrashGroup:
+    g = db.get(CrashGroup, gid)
+    if g is None or g.workspace_id != ws.id:
+        raise HTTPException(404, "Crash not found")
+    return g
+
+
+@router.get("/crashes/{gid}")
+def crash_detail(db: DB, ws: require_feature("crashes"), gid: int):
+    g = _crash_group(db, ws, gid)
+    users = db.scalar(select(func.count(distinct(CrashEvent.app_user_id))).where(CrashEvent.group_id == g.id))
+    out = _group_out(g, users or 0, _app_names(db, ws))
+    events = db.execute(
+        select(CrashEvent, AppUser)
+        .outerjoin(AppUser, AppUser.id == CrashEvent.app_user_id)
+        .where(CrashEvent.group_id == g.id)
+        .order_by(CrashEvent.occurred_at.desc())
+        .limit(20)
+    ).all()
+    versions = db.execute(
+        select(CrashEvent.app_version, func.count())
+        .where(CrashEvent.group_id == g.id)
+        .group_by(CrashEvent.app_version)
+        .order_by(func.count().desc())
+    ).all()
+    out.update(
+        versions=[{"version": v or "", "count": n} for v, n in versions],
+        events=[
+            {
+                "id": e.id,
+                "message": e.message,
+                "stack_trace": e.stack_trace,
+                "platform": e.platform,
+                "app_version": e.app_version,
+                "device": e.device,
+                "at": e.occurred_at,
+                "user_id": u.id if u else None,
+                "user": (u.name or u.email or u.external_id) if u else "",
+            }
+            for e, u in events
+        ],
+    )
+    return out
+
+
+class CrashUpdate(BaseModel):
+    resolved: bool
+
+
+@router.patch("/crashes/{gid}")
+def update_crash(db: DB, ws: require_feature("crashes"), gid: int, body: CrashUpdate):
+    g = _crash_group(db, ws, gid)
+    g.resolved_at = datetime.now() if body.resolved else None
+    db.commit()
+    return {"id": g.id, "resolved": body.resolved}
+
+
+@router.delete("/crashes/{gid}", status_code=204)
+def delete_crash(db: DB, ws: require_feature("crashes"), gid: int):
+    db.delete(_crash_group(db, ws, gid))
+    db.commit()
+
+
+# -------------------------------------------------------------------------------------- logs
+@router.get("/logs")
+def list_logs(
+    db: DB,
+    ws: require_feature("logs"),
+    app_id: AppId = None,
+    level: str = "",
+    q: str = "",
+    before_id: int | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+):
+    base = _app_filter(db, ws, app_id, LogEntry.application_id)
+    counts = dict(db.execute(select(LogEntry.level, func.count()).where(base).group_by(LogEntry.level)).all())
+    stmt = select(LogEntry, AppUser).outerjoin(AppUser, AppUser.id == LogEntry.app_user_id).where(base)
+    if level:
+        stmt = stmt.where(LogEntry.level == level)
+    if q.strip():
+        like = f"%{q.strip().lower()}%"
+        stmt = stmt.where(
+            or_(func.lower(LogEntry.message).like(like), func.lower(LogEntry.context).like(like))
+        )
+    if before_id:
+        stmt = stmt.where(LogEntry.id < before_id)
+    rows = db.execute(stmt.order_by(LogEntry.id.desc()).limit(limit)).all()
+    names = _app_names(db, ws)
+    return {
+        "counts": {lv: counts.get(lv, 0) for lv in ("debug", "info", "warning", "error")},
+        "items": [
+            {
+                "id": e.id,
+                "application": names.get(e.application_id, ""),
+                "level": e.level,
+                "message": e.message,
+                "context": e.context,
+                "data": e.data or {},
+                "platform": e.platform,
+                "app_version": e.app_version,
+                "user_id": u.id if u else None,
+                "user": (u.name or u.email or u.external_id) if u else "",
+                "at": e.occurred_at,
+            }
+            for e, u in rows
+        ],
+        "has_more": len(rows) == limit,
+    }
+
+
+@router.delete("/logs/{log_id}", status_code=204)
+def delete_log(db: DB, ws: require_feature("logs"), log_id: int):
+    e = db.get(LogEntry, log_id)
+    if e is None or e.workspace_id != ws.id:
+        raise HTTPException(404, "Log entry not found")
+    db.delete(e)
+    db.commit()
+
+
+@router.delete("/logs")
+def clear_logs(db: DB, ws: require_feature("logs"), app_id: AppId = None, level: str = ""):
+    stmt = delete(LogEntry).where(
+        LogEntry.workspace_id == ws.id, _app_filter(db, ws, app_id, LogEntry.application_id)
+    )
+    if level:
+        stmt = stmt.where(LogEntry.level == level)
+    n = db.execute(stmt).rowcount
+    db.commit()
+    return {"deleted": n}
+
+
+# ------------------------------------------------------------------------------- SDK settings
+def _own_app(db, ws, app_id: int) -> Application:
+    app = db.get(Application, app_id)
+    if app is None or app.workspace_id != ws.id:
+        raise HTTPException(404, "Application not found")
+    return app
+
+
+def _sdk_out(db, app: Application) -> dict:
+    last = db.scalar(select(func.max(AppUser.last_seen_at)).where(AppUser.application_id == app.id))
+    return {
+        "ingest_key": ensure_ingest_key(db, app),
+        "endpoint": "/api/ingest/v1",
+        "push_configured": bool(app.push_credential),
+        "push_project": app.push_project,
+        "users": db.scalar(select(func.count()).select_from(AppUser).where(AppUser.application_id == app.id)),
+        "last_seen_at": last,
+    }
+
+
+@router.get("/applications/{app_id}/sdk")
+def sdk_settings(db: DB, ws: WS, app_id: int):
+    return _sdk_out(db, _own_app(db, ws, app_id))
+
+
+@router.post("/applications/{app_id}/sdk/rotate")
+def rotate_key(db: DB, owner: OwnerMembership, app_id: int):
+    app = _own_app(db, owner.workspace, app_id)
+    app.ingest_key = new_ingest_key()
+    db.commit()
+    return _sdk_out(db, app)
+
+
+class PushCredentialBody(BaseModel):
+    service_account_json: str
+
+
+@router.put("/applications/{app_id}/push")
+def set_push_credential(db: DB, owner: OwnerMembership, app_id: int, body: PushCredentialBody):
+    app = _own_app(db, owner.workspace, app_id)
+    try:
+        parse_service_account(body.service_account_json.strip())
+    except InvalidCredentials as e:
+        raise HTTPException(422, str(e)) from e
+    project = json.loads(body.service_account_json).get("project_id") or ""
+    if not project:
+        raise HTTPException(422, "The service account JSON has no project_id.")
+    app.push_credential = encrypt_credentials({"service_account_json": body.service_account_json.strip()})
+    app.push_project = project
+    db.commit()
+    return _sdk_out(db, app)
+
+
+@router.delete("/applications/{app_id}/push")
+def clear_push_credential(db: DB, owner: OwnerMembership, app_id: int):
+    app = _own_app(db, owner.workspace, app_id)
+    app.push_credential = None
+    app.push_project = None
+    db.commit()
+    return _sdk_out(db, app)

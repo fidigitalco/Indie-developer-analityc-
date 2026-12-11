@@ -63,3 +63,43 @@ class OriginCheckMiddleware:
         scheme = scope.get("scheme", "http")
         own = f"{scheme}://{headers.get('host', '')}".lower()
         return origin != own
+
+
+INGEST_PREFIX = "/api/ingest/"
+INGEST_CORS_HEADERS = [
+    (b"access-control-allow-origin", b"*"),
+    (b"access-control-allow-methods", b"POST, OPTIONS"),
+    (b"access-control-allow-headers", b"Content-Type, X-DevPulse-Key"),
+    (b"access-control-max-age", b"86400"),
+]
+
+
+class IngestCorsMiddleware:
+    """The SDK endpoints are called from any website or app: allow every origin, without cookies.
+
+    Runs outside the regular CORS middleware, whose allow-list is for the DevPulse web app only.
+    """
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not scope["path"].startswith(INGEST_PREFIX):
+            await self.app(scope, receive, send)
+            return
+        if scope["method"] == "OPTIONS":
+            await send({"type": "http.response.start", "status": 204, "headers": INGEST_CORS_HEADERS})
+            await send({"type": "http.response.body", "body": b""})
+            return
+        # Strip cookies and Origin so the inner middlewares treat it as a plain API call.
+        scope = {
+            **scope,
+            "headers": [(k, v) for k, v in scope["headers"] if k.lower() not in (b"cookie", b"origin")],
+        }
+
+        async def send_with_cors(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message.get("headers", []), INGEST_CORS_HEADERS[0]]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_cors)

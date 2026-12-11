@@ -1,0 +1,310 @@
+"""Public endpoints the DevPulse SDK calls from inside an app.
+
+Authenticated by the application's ingest key (``X-DevPulse-Key`` header). The key only allows
+writing data for its own application, never reading, so it can ship inside the app.
+"""
+
+import threading
+import time
+from collections import deque
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+
+from app.api.deps import DB
+from app.models import AppEvent, Application, AppUser, Feedback, LogEntry, PushDevice
+from app.services.audience import (
+    DELETE_REASONS,
+    get_or_create_user,
+    local_naive,
+    norm_platform,
+    record_crash,
+)
+
+router = APIRouter(prefix="/api/ingest/v1", tags=["ingest"])
+
+RATE_LIMIT = 600  # requests per application per minute
+
+
+class _Limiter:
+    def __init__(self) -> None:
+        self.hits: dict[int, deque[float]] = {}
+        self.lock = threading.Lock()
+
+    def allow(self, app_id: int) -> bool:
+        now = time.monotonic()
+        with self.lock:
+            q = self.hits.setdefault(app_id, deque())
+            while q and now - q[0] > 60:
+                q.popleft()
+            if len(q) >= RATE_LIMIT:
+                return False
+            q.append(now)
+            return True
+
+
+limiter = _Limiter()
+
+
+def ingest_app(db: DB, x_devpulse_key: Annotated[str | None, Header()] = None) -> Application:
+    if not x_devpulse_key:
+        raise HTTPException(401, "Missing X-DevPulse-Key header.")
+    app = db.scalar(select(Application).where(Application.ingest_key == x_devpulse_key.strip()))
+    if app is None:
+        raise HTTPException(401, "Unknown ingest key.")
+    if not limiter.allow(app.id):
+        raise HTTPException(429, "Too many requests for this application; retry in a minute.")
+    return app
+
+
+IngestApp = Annotated[Application, Depends(ingest_app)]
+
+Str40 = Annotated[str, Field(max_length=40)]
+Str120 = Annotated[str, Field(max_length=120)]
+
+
+class Context(BaseModel):
+    """Sent with every call: who and on what. user_id is the app's own id for the user (or an
+    anonymous install id)."""
+
+    user_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    platform: Str40 = ""
+    app_version: Str40 = ""
+    device: Str120 = ""
+
+
+class Premium(BaseModel):
+    active: bool
+    source: Literal["store", "grant", "trial", ""] = "store"
+    until: datetime | None = None
+
+
+class IdentifyBody(Context):
+    user_id: Annotated[str, Field(min_length=1, max_length=128)]
+    email: Annotated[str, Field(max_length=255)] | None = None
+    name: Annotated[str, Field(max_length=160)] | None = None
+    auth_provider: Annotated[str, Field(max_length=32)] | None = None
+    country: Annotated[str, Field(max_length=2)] | None = None
+    language: Annotated[str, Field(max_length=12)] | None = None
+    source: Annotated[str, Field(max_length=64)] | None = None
+    campaign: Str120 | None = None
+    premium: Premium | None = None
+    properties: dict | None = None
+
+
+class EventIn(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=64)]
+    properties: dict = {}
+    ts: datetime | None = None
+
+
+class EventsBody(Context):
+    events: Annotated[list[EventIn], Field(min_length=1, max_length=100)]
+
+
+class LogIn(BaseModel):
+    level: Literal["debug", "info", "warning", "error"] = "info"
+    message: Annotated[str, Field(min_length=1, max_length=4000)]
+    context: Annotated[str, Field(max_length=200)] = ""
+    data: dict = {}
+    ts: datetime | None = None
+
+
+class LogsBody(Context):
+    logs: Annotated[list[LogIn], Field(min_length=1, max_length=100)]
+
+
+class CrashBody(Context):
+    message: Annotated[str, Field(min_length=1, max_length=4000)]
+    stack_trace: Annotated[str, Field(max_length=32000)] = ""
+    ts: datetime | None = None
+
+
+class FeedbackBody(Context):
+    message: Annotated[str, Field(min_length=1, max_length=4000)]
+    category: Literal["bug", "idea", "question", "praise", "other"] = "other"
+    email: Annotated[str, Field(max_length=255)] = ""
+    rating: Annotated[int, Field(ge=1, le=5)] | None = None
+
+
+class PushTokenBody(Context):
+    user_id: Annotated[str, Field(min_length=1, max_length=128)]
+    token: Annotated[str, Field(min_length=10, max_length=512)]
+
+
+class DeleteUserBody(BaseModel):
+    user_id: Annotated[str, Field(min_length=1, max_length=128)]
+    reason: str = ""
+    note: Annotated[str, Field(max_length=500)] = ""
+
+
+def _user(db, app: Application, ctx: Context, when: datetime) -> AppUser | None:
+    if not ctx.user_id:
+        return None
+    user = get_or_create_user(db, app, ctx.user_id, when)
+    if user.deleted_at is not None:
+        return None  # a deleted account stays deleted; its data is not reattached
+    if ctx.platform:
+        user.platform = norm_platform(ctx.platform)
+    if ctx.app_version:
+        user.app_version = ctx.app_version
+    if ctx.device:
+        user.device = ctx.device
+    return user
+
+
+@router.post("/identify", status_code=202)
+def identify(body: IdentifyBody, app: IngestApp, db: DB) -> dict:
+    now = datetime.now()
+    user = _user(db, app, body, now)
+    if user is None:
+        return {"ok": False, "reason": "deleted"}
+    for field in ("email", "name", "auth_provider", "language", "source", "campaign"):
+        value = getattr(body, field)
+        if value is not None:
+            # The first source a user is seen with is kept: it is where they came from.
+            if field in ("source", "campaign") and getattr(user, field):
+                continue
+            setattr(user, field, value.strip())
+    if body.country:
+        user.country = body.country.upper()
+    if body.premium is not None:
+        user.premium = body.premium.active
+        user.premium_source = body.premium.source if body.premium.active else ""
+        user.premium_until = local_naive(body.premium.until) if body.premium.until else None
+    if body.properties:
+        user.properties = {**(user.properties or {}), **body.properties}
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/events", status_code=202)
+def events(body: EventsBody, app: IngestApp, db: DB) -> dict:
+    user = _user(db, app, body, datetime.now())
+    for e in body.events:
+        if user is not None and e.name == "session_start":
+            user.sessions += 1
+        db.add(
+            AppEvent(
+                workspace_id=app.workspace_id,
+                application_id=app.id,
+                app_user_id=user.id if user else None,
+                name=e.name,
+                platform=norm_platform(body.platform),
+                properties=e.properties,
+                occurred_at=local_naive(e.ts),
+            )
+        )
+    db.commit()
+    return {"accepted": len(body.events)}
+
+
+@router.post("/logs", status_code=202)
+def logs(body: LogsBody, app: IngestApp, db: DB) -> dict:
+    user = _user(db, app, body, datetime.now())
+    for entry in body.logs:
+        db.add(
+            LogEntry(
+                workspace_id=app.workspace_id,
+                application_id=app.id,
+                app_user_id=user.id if user else None,
+                level=entry.level,
+                message=entry.message,
+                context=entry.context,
+                data=entry.data,
+                platform=norm_platform(body.platform),
+                app_version=body.app_version,
+                occurred_at=local_naive(entry.ts),
+            )
+        )
+    db.commit()
+    return {"accepted": len(body.logs)}
+
+
+@router.post("/crash", status_code=202)
+def crash(body: CrashBody, app: IngestApp, db: DB) -> dict:
+    when = local_naive(body.ts)
+    user = _user(db, app, body, datetime.now())
+    group = record_crash(
+        db,
+        app,
+        user,
+        body.message,
+        body.stack_trace,
+        norm_platform(body.platform),
+        body.app_version,
+        body.device or (user.device if user else ""),
+        when,
+    )
+    db.commit()
+    return {"group": group.id}
+
+
+@router.post("/feedback", status_code=202)
+def feedback(body: FeedbackBody, app: IngestApp, db: DB) -> dict:
+    user = _user(db, app, body, datetime.now())
+    db.add(
+        Feedback(
+            workspace_id=app.workspace_id,
+            application_id=app.id,
+            app_user_id=user.id if user else None,
+            email=body.email or (user.email if user else ""),
+            category=body.category,
+            message=body.message,
+            rating=body.rating,
+            platform=norm_platform(body.platform),
+            app_version=body.app_version,
+            created_at=datetime.now(),
+        )
+    )
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/push-token", status_code=202)
+def push_token(body: PushTokenBody, app: IngestApp, db: DB) -> dict:
+    now = datetime.now()
+    user = _user(db, app, body, now)
+    if user is None:
+        return {"ok": False, "reason": "deleted"}
+    device = db.scalar(
+        select(PushDevice).where(PushDevice.application_id == app.id, PushDevice.token == body.token)
+    )
+    if device is None:
+        device = PushDevice(application_id=app.id, token=body.token, app_user_id=user.id)
+        db.add(device)
+    device.app_user_id = user.id
+    device.platform = norm_platform(body.platform) or user.platform
+    device.updated_at = now
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/delete-user", status_code=202)
+def delete_user(body: DeleteUserBody, app: IngestApp, db: DB) -> dict:
+    """The user deleted their account in the app: personal fields are erased, the row stays as a
+    counted, anonymous record of the deletion (with the reason, when given)."""
+    user = db.scalar(
+        select(AppUser).where(AppUser.application_id == app.id, AppUser.external_id == body.user_id)
+    )
+    if user is None or user.deleted_at is not None:
+        return {"ok": True}
+    anonymize(db, user, body.reason if body.reason in DELETE_REASONS else "", body.note)
+    db.commit()
+    return {"ok": True}
+
+
+def anonymize(db, user: AppUser, reason: str, note: str) -> None:
+    user.deleted_at = datetime.now()
+    user.delete_reason = reason
+    user.delete_note = note
+    user.email = ""
+    user.name = ""
+    user.device = ""
+    user.properties = {}
+    # Keep the row unique but unlinkable to the app's id for this person.
+    user.external_id = f"deleted:{user.id}"
+    db.execute(delete(PushDevice).where(PushDevice.app_user_id == user.id))

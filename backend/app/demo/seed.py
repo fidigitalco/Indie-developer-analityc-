@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.demo.audience import seed_demo_audience
 from app.demo.generator import generate_app
 from app.demo.profiles import DEMO_APPS
 from app.models import (
@@ -91,6 +92,7 @@ def refresh_demo_metrics(db: Session, ws: Workspace, today: date | None = None) 
             record_sync_run(db, integration, stats, started, is_demo=True)
 
     _seed_notifications(db, ws, integrations)
+    seed_demo_audience(db, ws, datetime.combine(today, datetime.now().time()))
     ws.demo_refreshed_on = today
     db.commit()
 

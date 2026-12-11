@@ -27,7 +27,7 @@ def run_jobs_once() -> dict:
     from app.services.sync import sync_all_due
 
     cfg = get_settings()
-    report = {"fx": None, "synced": 0, "failed": 0, "alerts": 0, "digests": 0}
+    report = {"fx": None, "synced": 0, "failed": 0, "alerts": 0, "digests": 0, "purged": 0}
     with SessionLocal() as db:
         if cfg.fx_refresh_enabled and latest_rate_day(db) != date.today():
             try:
@@ -46,6 +46,13 @@ def run_jobs_once() -> dict:
             except Exception:  # noqa: BLE001
                 db.rollback()
                 log.exception("notification jobs failed for workspace %s", ws.id)
+        try:
+            from app.services.audience import purge_old_data
+
+            report["purged"] = purge_old_data(db)
+        except Exception:  # noqa: BLE001
+            db.rollback()
+            log.exception("SDK data retention purge failed")
     return report
 
 

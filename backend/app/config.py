@@ -41,6 +41,23 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     ai_cache_hours: int = 6
 
+    # --- plans and billing. DEFAULT_PLAN=pro unlocks every module for every workspace (self-hosting).
+    default_plan: str = "free"
+    # Stripe Billing for the Pro plan (optional). Without these, plans are set with `app.cli plan`.
+    billing_stripe_secret_key: str = ""
+    billing_stripe_price_id: str = ""
+    billing_stripe_webhook_secret: str = ""
+    public_url: str = ""  # e.g. https://devpulse.example.com, for checkout return links
+
+    # --- SDK data retention (days); the scheduler deletes older rows.
+    log_retention_days: int = 30
+    event_retention_days: int = 180
+    crash_retention_days: int = 90
+
+    @property
+    def billing_configured(self) -> bool:
+        return bool(self.billing_stripe_secret_key and self.billing_stripe_price_id)
+
     @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host and (self.smtp_from or self.smtp_user))

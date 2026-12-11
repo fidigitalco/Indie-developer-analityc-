@@ -12,6 +12,7 @@ from app.schemas import (
     CurrencyOut,
     FeaturesOut,
     NotificationOut,
+    PlanOut,
     SettingsOut,
     UserOut,
     UserUpdate,
@@ -23,6 +24,8 @@ router = APIRouter(prefix="/api", tags=["settings"])
 
 
 def _settings(db, user: User, ws) -> SettingsOut:
+    from app.api.billing import plan_out
+
     cfg = get_settings()
     return SettingsOut(
         user=UserOut.model_validate(user),
@@ -34,6 +37,7 @@ def _settings(db, user: User, ws) -> SettingsOut:
             scheduler=cfg.scheduler_enabled,
             sync_interval_hours=cfg.sync_interval_hours,
         ),
+        plan=PlanOut(**plan_out(ws)),
     )
 
 
