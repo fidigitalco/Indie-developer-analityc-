@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.api.admin import is_superadmin
 from app.api.deps import DB, CurrentSessionDep
 from app.auth.passwords import burn_time, hash_password, verify_password
 from app.auth.ratelimit import login_limiter
@@ -53,7 +54,7 @@ def _auth_out(db, user: User) -> AuthOut:
         .order_by(WorkspaceMember.id)
     ).all()
     return AuthOut(
-        user=UserOut.model_validate(user),
+        user=UserOut.model_validate(user).model_copy(update={"is_superadmin": is_superadmin(user)}),
         workspaces=[MembershipOut(id=i, name=n, role=r) for i, n, r in rows],
     )
 

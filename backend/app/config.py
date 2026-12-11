@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     billing_stripe_webhook_secret: str = ""
     public_url: str = ""  # e.g. https://devpulse.example.com, for checkout return links
 
+    # --- super admin: e-mail addresses (comma-separated) that see every account under /admin.
+    superadmin_emails: str = ""
+
+    @property
+    def superadmin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.superadmin_emails.split(",") if e.strip()}
+
     # --- SDK data retention (days); the scheduler deletes older rows.
     log_retention_days: int = 30
     event_retention_days: int = 180

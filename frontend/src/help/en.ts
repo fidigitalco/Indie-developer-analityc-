@@ -535,6 +535,7 @@ const en: HelpContent = {
     { name: 'INSIGHTS_PROVIDER, ANTHROPIC_API_KEY', purpose: 'AI insights instead of the built-in rules (optional, paid API).', example: 'anthropic' },
     { name: 'BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_PRICE_ID, BILLING_STRIPE_WEBHOOK_SECRET, PUBLIC_URL', purpose: 'Sell the Pro plan with Stripe Billing (optional).' },
     { name: 'DEFAULT_PLAN', purpose: 'pro unlocks every module for every workspace (self-hosting for yourself).', example: 'pro' },
+    { name: 'SUPERADMIN_EMAILS', purpose: 'Emails of the people who run this DevPulse. They get the Admin page: every customer, and giving or taking Pro.', example: 'you@example.com' },
     { name: 'VITE_HELP_VIDEO_URL', purpose: 'Frontend (frontend/.env, at build time): a YouTube, Vimeo or Loom link shown as the video on this page.', example: 'https://www.youtube.com/watch?v=…' },
   ],
 

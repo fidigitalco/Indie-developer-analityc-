@@ -167,6 +167,9 @@ npm run build
   is optional, through Stripe Checkout and webhooks. On your own server, use
   `python -m app.cli plan pro --workspace <id>` or `DEFAULT_PLAN=pro`. SDK data is collected on
   every plan.
+- **Operator panel (/admin):** set `SUPERADMIN_EMAILS` to your own email. You then see every
+  customer workspace, its plan, apps, live integrations and SDK users, signups per day, and can
+  give Pro until a date, set Free, or disable an account.
 - **Settings:** profile, workspace, reporting currency, dark, light or system theme,
   notification preferences, and account settings (reset or remove demo data).
 - In-app notification center, plus loading, empty and error states on every page.

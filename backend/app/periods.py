@@ -32,6 +32,17 @@ class PeriodError(ValueError):
 
 MAX_RANGE_DAYS = 731
 
+# "Last N months": from the day after the same date N months ago, through today.
+MONTH_PRESETS = {"1m": 1, "3m": 3, "6m": 6, "9m": 9, "12m": 12}
+
+
+def months_ago(d: date, n: int) -> date:
+    """The same day of the month n months earlier, clamped to the end of shorter months."""
+    y, m = divmod(d.year * 12 + d.month - 1 - n, 12)
+    m += 1
+    next_first = date(y + (m == 12), m % 12 + 1, 1)
+    return date(y, m, min(d.day, (next_first - timedelta(days=1)).day))
+
 
 def resolve_period(preset: str, start: date | None, end: date | None, today: date | None = None) -> Period:
     today = today or date.today()
@@ -46,6 +57,8 @@ def resolve_period(preset: str, start: date | None, end: date | None, today: dat
     if preset == "last_month":
         last_day = today.replace(day=1) - timedelta(days=1)
         return Period(last_day.replace(day=1), last_day)
+    if preset in MONTH_PRESETS:
+        return Period(months_ago(today, MONTH_PRESETS[preset]) + timedelta(days=1), today)
     if preset == "custom":
         if not start or not end:
             raise PeriodError("Custom range requires both start and end dates.")

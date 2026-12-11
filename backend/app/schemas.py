@@ -28,6 +28,8 @@ class UserOut(ORM):
     theme: Literal["dark", "light", "system"]
     notification_prefs: NotificationPrefs
     language: str | None = None
+    # Operator of this installation (SUPERADMIN_EMAILS); filled in by /api/auth/*.
+    is_superadmin: bool = False
 
 
 class UserUpdate(BaseModel):

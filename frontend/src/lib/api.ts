@@ -1,4 +1,7 @@
 import type {
+  AdminOverview,
+  AdminOwner,
+  AdminWorkspace,
   AnalyticsResponse,
   AppUser,
   AppUserProfile,
@@ -209,6 +212,14 @@ export const api = {
   checkout: () => request<{ url: string }>('/api/billing/checkout', { method: 'POST' }),
   billingPortal: () => request<{ url: string }>('/api/billing/portal', { method: 'POST' }),
 
+  admin: {
+    overview: () => request<AdminOverview>('/api/admin/overview'),
+    workspaces: (q: { q?: string; plan?: '' | 'free' | 'pro' }) => request<AdminWorkspace[]>(`/api/admin/workspaces?${params(q)}`),
+    setPlan: (id: number, plan: 'free' | 'pro', until: string | null) =>
+      request<AdminWorkspace>(`/api/admin/workspaces/${id}/plan`, { method: 'PATCH', ...json({ plan, until }) }),
+    setUserActive: (id: number, isActive: boolean) =>
+      request<AdminOwner>(`/api/admin/users/${id}`, { method: 'PATCH', ...json({ is_active: isActive }) }),
+  },
   resetDemo: () => request<void>('/api/demo/reset', { method: 'POST' }),
   clearDemo: () => request<void>('/api/demo/clear', { method: 'POST' }),
 }

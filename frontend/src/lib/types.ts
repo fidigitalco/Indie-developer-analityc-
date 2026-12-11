@@ -1,6 +1,6 @@
 // Mirrors backend/app/schemas.py. Money is integer minor units plus a currency code.
 
-export type Preset = 'today' | '7d' | '30d' | 'this_month' | 'last_month' | 'custom'
+export type Preset = 'today' | '7d' | '30d' | 'this_month' | 'last_month' | '1m' | '3m' | '6m' | '9m' | '12m' | 'custom'
 export type Granularity = 'day' | 'week' | 'month'
 export type Platform = 'ios' | 'android' | 'web' | 'macos' | 'windows'
 export type ConnectionStatus = 'demo' | 'connected' | 'not_connected' | 'error'
@@ -20,6 +20,8 @@ export interface User {
   theme: Theme
   notification_prefs: NotificationPrefs
   language: string | null
+  /** Operator of this installation (SUPERADMIN_EMAILS on the server). */
+  is_superadmin?: boolean
 }
 
 export interface Membership {
@@ -478,4 +480,44 @@ export interface SdkSettings {
   push_project: string | null
   users: number
   last_seen_at: string | null
+}
+
+// Super admin (operator of the installation)
+export interface AdminOverview {
+  users: number
+  users_new_7d: number
+  users_new_30d: number
+  users_active_7d: number
+  users_disabled: number
+  workspaces: number
+  workspaces_pro: number
+  workspaces_live: number
+  applications: number
+  sdk_users: number
+  default_plan: string
+  signups: { day: string; count: number }[]
+}
+
+export interface AdminOwner {
+  id: number
+  name: string
+  email: string
+  is_active: boolean
+  last_login_at: string | null
+}
+
+export interface AdminWorkspace {
+  id: number
+  name: string
+  created_at: string
+  owner: AdminOwner | null
+  plan: 'free' | 'pro'
+  plan_until: string | null
+  effective_plan: 'free' | 'pro'
+  has_subscription: boolean
+  members: number
+  applications: number
+  live_integrations: string[]
+  sdk_users: number
+  last_active_at: string | null
 }

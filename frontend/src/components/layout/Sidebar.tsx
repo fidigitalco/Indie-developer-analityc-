@@ -17,6 +17,7 @@ import {
   Plug,
   Repeat,
   Settings,
+  ShieldCheck,
   Smartphone,
   type LucideIcon,
 } from 'lucide-react'
@@ -35,6 +36,8 @@ interface NavItem {
   end?: boolean
   /** Pro module: shows a lock on the free plan. */
   feature?: ProFeature
+  /** Only for the operator of the installation (SUPERADMIN_EMAILS). */
+  superadmin?: boolean
 }
 
 const NAV: { title: MessageKey; items: NavItem[] }[] = [
@@ -72,6 +75,7 @@ const NAV: { title: MessageKey; items: NavItem[] }[] = [
       { to: '/integrations', label: 'nav.integrations', icon: Plug },
       { to: '/settings', label: 'nav.settings', icon: Settings },
       { to: '/help', label: 'nav.help', icon: CircleHelp },
+      { to: '/admin', label: 'nav.admin', icon: ShieldCheck, superadmin: true },
     ],
   },
 ]
@@ -90,7 +94,8 @@ export function Logo() {
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { settings, demoMode, apps } = useWorkspace()
-  const { signOut } = useAuth()
+  const { signOut, state } = useAuth()
+  const isSuperadmin = state.status === 'signed-in' && !!state.session.user.is_superadmin
   const { t } = useT()
   return (
     <div className="flex h-full flex-col">
@@ -102,7 +107,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div key={group.title} data-tour={group.title}>
             <div className="mb-1 px-2 text-2xs font-medium uppercase tracking-wider text-subtle">{t(group.title)}</div>
             <ul className="space-y-px">
-              {group.items.map((item) => (
+              {group.items.filter((item) => !item.superadmin || isSuperadmin).map((item) => (
                 <li key={item.to} data-tour={item.to === '/help' ? 'nav.help' : undefined}>
                   <NavLink
                     to={item.to}

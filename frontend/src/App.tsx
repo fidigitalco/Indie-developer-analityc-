@@ -29,6 +29,7 @@ const CrashesPage = lazy(() => import('@/pages/CrashesPage'))
 const LogsPage = lazy(() => import('@/pages/LogsPage'))
 const HelpPage = lazy(() => import('@/pages/HelpPage'))
 const LandingPage = lazy(() => import('@/pages/LandingPage'))
+const AdminPage = lazy(() => import('@/pages/AdminPage'))
 
 function PageFallback() {
   const { t } = useT()
@@ -145,6 +146,7 @@ const router = createBrowserRouter([
           { path: 'integrations', element: page(<IntegrationsPage />) },
           { path: 'settings', element: page(<SettingsPage />) },
           { path: 'help', element: page(<HelpPage />) },
+          { path: 'admin', element: page(<AdminPage />) },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

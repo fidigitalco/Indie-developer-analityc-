@@ -510,6 +510,7 @@ const az: HelpContent = {
     { name: 'INSIGHTS_PROVIDER, ANTHROPIC_API_KEY', purpose: 'Daxili qaydaların əvəzinə süni intellekt təhlilləri (istəyə görə, ödənişli API).', example: 'anthropic' },
     { name: 'BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_PRICE_ID, BILLING_STRIPE_WEBHOOK_SECRET, PUBLIC_URL', purpose: 'Pro planı Stripe Billing ilə satmaq (istəyə görə).' },
     { name: 'DEFAULT_PLAN', purpose: 'pro dəyəri bütün iş sahələri üçün bütün modulları açır (özünüz üçün host edəndə).', example: 'pro' },
+    { name: 'SUPERADMIN_EMAILS', purpose: 'Bu DevPulse-u idarə edənlərin e-poçtları. Onlar Admin səhifəsini görür: bütün müştərilər, Pro vermək və götürmək.', example: 'you@example.com' },
     { name: 'VITE_HELP_VIDEO_URL', purpose: 'Frontend (frontend/.env, build zamanı): bu səhifədə video kimi göstərilən YouTube, Vimeo və ya Loom linki.', example: 'https://www.youtube.com/watch?v=…' },
   ],
 

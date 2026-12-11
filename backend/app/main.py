@@ -9,7 +9,18 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
-from app.api import analytics, applications, audience, auth, billing, ingest, integrations, push, settings
+from app.api import (
+    admin,
+    analytics,
+    applications,
+    audience,
+    auth,
+    billing,
+    ingest,
+    integrations,
+    push,
+    settings,
+)
 from app.config import get_settings
 from app.csrf import IngestCorsMiddleware, OriginCheckMiddleware
 from app.db import SessionLocal, engine
@@ -93,6 +104,7 @@ def create_app() -> FastAPI:
         audience.router,
         push.router,
         billing.router,
+        admin.router,
     ):
         app.include_router(r)
     if cfg.static_dir:

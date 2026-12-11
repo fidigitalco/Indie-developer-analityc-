@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PeriodQuery } from '@/lib/api'
 import { toIsoDate } from '@/lib/format'
+import { resolveRange } from '@/lib/period'
 import type { Granularity, Preset } from '@/lib/types'
 
 interface FiltersState {
@@ -41,10 +42,14 @@ function load(storageKey: string): FiltersState {
   return defaults()
 }
 
+const MONTH_PRESET_VALUES: Preset[] = ['1m', '3m', '6m', '9m', '12m']
+
 /** Suggest a sensible chart granularity for a range length. */
 function autoGranularity(preset: Preset, start: string, end: string): Granularity {
-  if (preset !== 'custom') return 'day'
-  const days = (new Date(end).getTime() - new Date(start).getTime()) / 86_400_000 + 1
+  // Fixed short presets stay daily; month presets and custom ranges follow their length.
+  if (preset !== 'custom' && !MONTH_PRESET_VALUES.includes(preset)) return 'day'
+  const [s, e] = resolveRange(preset, start, end)
+  const days = (new Date(e).getTime() - new Date(s).getTime()) / 86_400_000 + 1
   if (days > 180) return 'month'
   if (days > 62) return 'week'
   return 'day'
@@ -60,7 +65,8 @@ export function FiltersProvider({ userId, children }: { userId: number; children
   }, [state, storageKey])
 
   const setPreset = useCallback(
-    (preset: Preset) => setState((s) => ({ ...s, preset, granularity: preset === 'custom' ? s.granularity : 'day' })),
+    (preset: Preset) =>
+      setState((s) => ({ ...s, preset, granularity: preset === 'custom' ? s.granularity : autoGranularity(preset, s.start, s.end) })),
     [],
   )
   const setCustomRange = useCallback(

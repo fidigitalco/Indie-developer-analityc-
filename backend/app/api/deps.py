@@ -116,7 +116,9 @@ OwnerMembership = Annotated[Membership, Depends(require_owner)]
 class PeriodParams:
     def __init__(
         self,
-        preset: Annotated[str, Query(pattern="^(today|7d|30d|this_month|last_month|custom)$")] = "30d",
+        preset: Annotated[
+            str, Query(pattern="^(today|7d|30d|this_month|last_month|1m|3m|6m|9m|12m|custom)$")
+        ] = "30d",
         start: date | None = None,
         end: date | None = None,
         granularity: Annotated[Granularity, Query()] = "day",
