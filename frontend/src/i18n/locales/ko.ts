@@ -14,6 +14,7 @@ const ko: Messages = {
   'nav.applications': '앱',
   'nav.integrations': '연동',
   'nav.settings': '설정',
+  'nav.help': '도움말',
   'nav.open': '탐색 메뉴 열기',
   'nav.close': '탐색 메뉴 닫기',
   'nav.navigation': '탐색',

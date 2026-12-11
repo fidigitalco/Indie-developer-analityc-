@@ -3,6 +3,7 @@ import {
   BadgeDollarSign,
   BellRing,
   Bug,
+  CircleHelp,
   Crown,
   Lock,
   MessageSquare,
@@ -70,6 +71,7 @@ const NAV: { title: MessageKey; items: NavItem[] }[] = [
       { to: '/applications', label: 'nav.applications', icon: Smartphone },
       { to: '/integrations', label: 'nav.integrations', icon: Plug },
       { to: '/settings', label: 'nav.settings', icon: Settings },
+      { to: '/help', label: 'nav.help', icon: CircleHelp },
     ],
   },
 ]
@@ -97,11 +99,11 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <nav aria-label={t('nav.main')} className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-2.5 py-2">
         {NAV.map((group) => (
-          <div key={group.title}>
+          <div key={group.title} data-tour={group.title}>
             <div className="mb-1 px-2 text-2xs font-medium uppercase tracking-wider text-subtle">{t(group.title)}</div>
             <ul className="space-y-px">
               {group.items.map((item) => (
-                <li key={item.to}>
+                <li key={item.to} data-tour={item.to === '/help' ? 'nav.help' : undefined}>
                   <NavLink
                     to={item.to}
                     end={item.end}

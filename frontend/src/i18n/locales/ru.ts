@@ -14,6 +14,7 @@ const ru: Messages = {
   'nav.applications': 'Приложения',
   'nav.integrations': 'Интеграции',
   'nav.settings': 'Настройки',
+  'nav.help': 'Помощь',
   'nav.open': 'Открыть навигацию',
   'nav.close': 'Закрыть навигацию',
   'nav.navigation': 'Навигация',

@@ -14,6 +14,7 @@ const az: Messages = {
   'nav.applications': 'Tətbiqlər',
   'nav.integrations': 'İnteqrasiyalar',
   'nav.settings': 'Ayarlar',
+  'nav.help': 'Kömək',
   'nav.open': 'Naviqasiyanı aç',
   'nav.close': 'Naviqasiyanı bağla',
   'nav.navigation': 'Naviqasiya',

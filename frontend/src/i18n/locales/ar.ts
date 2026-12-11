@@ -14,6 +14,7 @@ const ar: Messages = {
   'nav.applications': 'التطبيقات',
   'nav.integrations': 'عمليات التكامل',
   'nav.settings': 'الإعدادات',
+  'nav.help': 'مساعدة',
   'nav.open': 'فتح التنقل',
   'nav.close': 'إغلاق التنقل',
   'nav.navigation': 'التنقل',

@@ -14,6 +14,7 @@ const uk: Messages = {
   'nav.applications': 'Застосунки',
   'nav.integrations': 'Інтеграції',
   'nav.settings': 'Налаштування',
+  'nav.help': 'Довідка',
   'nav.open': 'Відкрити навігацію',
   'nav.close': 'Закрити навігацію',
   'nav.navigation': 'Навігація',

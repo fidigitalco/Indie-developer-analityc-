@@ -14,6 +14,7 @@ const ja: Messages = {
   'nav.applications': 'アプリ',
   'nav.integrations': '連携',
   'nav.settings': '設定',
+  'nav.help': 'ヘルプ',
   'nav.open': 'ナビゲーションを開く',
   'nav.close': 'ナビゲーションを閉じる',
   'nav.navigation': 'ナビゲーション',

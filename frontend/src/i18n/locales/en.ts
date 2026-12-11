@@ -15,6 +15,7 @@ const en = {
   'nav.applications': 'Applications',
   'nav.integrations': 'Integrations',
   'nav.settings': 'Settings',
+  'nav.help': 'Help',
   'nav.open': 'Open navigation',
   'nav.close': 'Close navigation',
   'nav.navigation': 'Navigation',

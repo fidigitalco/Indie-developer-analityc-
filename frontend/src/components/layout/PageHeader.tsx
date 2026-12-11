@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { RefreshBar } from '@/components/ui/States'
 import { useWorkspace } from '@/context/WorkspaceContext'
+import { PageHelpButton } from '@/help/PageHelp'
 import { useT } from '@/i18n/I18nProvider'
 import { AppFilter } from './AppFilter'
 import { DateRangePicker } from './DateRangePicker'
@@ -48,9 +49,14 @@ export function PageHeader({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {filters && appFilter && <AppFilter />}
-          {filters && dateFilter && <DateRangePicker />}
+          {filters && (appFilter || dateFilter) && (
+            <div data-tour="filters" className="flex flex-wrap items-center gap-2">
+              {appFilter && <AppFilter />}
+              {dateFilter && <DateRangePicker />}
+            </div>
+          )}
           {actions}
+          <PageHelpButton />
           <div className="hidden lg:block">
             <Notifications />
           </div>

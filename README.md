@@ -172,6 +172,21 @@ npm run build
 - In-app notification center, plus loading, empty and error states on every page.
   Responsive from 360 px up, with keyboard-accessible dialogs and menus.
 
+## Help, tour and FAQ
+
+- **Guided tour:** opens once per user after the first sign-in and walks through the sidebar sections,
+  the filters and the help button. It can be restarted from **Help → Start the tour**. On a phone the
+  sidebar steps point at the menu button.
+- **"?" on every page:** the page header has a help button that explains the current page: what it
+  shows, where its data comes from, which key or code it needs, where to get it and where to add it.
+- **Help page (`/help`):** getting-started steps, every page's data sources, each provider key with
+  step-by-step instructions, the SDK snippet, server environment variables and a searchable FAQ.
+- **Video:** set `VITE_HELP_VIDEO_URL` in `frontend/.env` to a YouTube, Vimeo or Loom link before
+  building; it is embedded at the top of the Help page (YouTube through `youtube-nocookie.com`).
+  Without it the page offers the tour instead.
+- Text lives in `frontend/src/help/` (`en.ts`, `az.ts`). Other languages show the English guide;
+  add `<code>.ts` there and register it in `help/index.ts` to translate it.
+
 ## Languages
 
 The UI ships in 20 languages: English, Azərbaycan, Türkçe, Русский, Українська, Қазақ, Oʻzbek, Español, Português,

@@ -14,6 +14,7 @@ const tr: Messages = {
   'nav.applications': 'Uygulamalar',
   'nav.integrations': 'Entegrasyonlar',
   'nav.settings': 'Ayarlar',
+  'nav.help': 'Yardım',
   'nav.open': 'Gezinmeyi aç',
   'nav.close': 'Gezinmeyi kapat',
   'nav.navigation': 'Gezinme',

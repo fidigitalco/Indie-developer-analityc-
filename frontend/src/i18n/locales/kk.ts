@@ -14,6 +14,7 @@ const kk: Messages = {
   'nav.applications': 'Қолданбалар',
   'nav.integrations': 'Интеграциялар',
   'nav.settings': 'Параметрлер',
+  'nav.help': 'Анықтама',
   'nav.open': 'Навигацияны ашу',
   'nav.close': 'Навигацияны жабу',
   'nav.navigation': 'Навигация',

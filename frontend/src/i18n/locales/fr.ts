@@ -14,6 +14,7 @@ const fr: Messages = {
   'nav.applications': 'Applications',
   'nav.integrations': 'Intégrations',
   'nav.settings': 'Paramètres',
+  'nav.help': 'Aide',
   'nav.open': 'Ouvrir la navigation',
   'nav.close': 'Fermer la navigation',
   'nav.navigation': 'Navigation',

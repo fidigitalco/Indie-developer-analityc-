@@ -14,6 +14,7 @@ const uz: Messages = {
   'nav.applications': 'Ilovalar',
   'nav.integrations': 'Integratsiyalar',
   'nav.settings': 'Sozlamalar',
+  'nav.help': 'Yordam',
   'nav.open': 'Navigatsiyani ochish',
   'nav.close': 'Navigatsiyani yopish',
   'nav.navigation': 'Navigatsiya',

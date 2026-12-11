@@ -14,6 +14,7 @@ const id: Messages = {
   'nav.applications': 'Aplikasi',
   'nav.integrations': 'Integrasi',
   'nav.settings': 'Setelan',
+  'nav.help': 'Bantuan',
   'nav.open': 'Buka navigasi',
   'nav.close': 'Tutup navigasi',
   'nav.navigation': 'Navigasi',

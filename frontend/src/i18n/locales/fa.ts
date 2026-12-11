@@ -14,6 +14,7 @@ const fa: Messages = {
   'nav.applications': 'برنامه‌ها',
   'nav.integrations': 'یکپارچه‌سازی‌ها',
   'nav.settings': 'تنظیمات',
+  'nav.help': 'راهنما',
   'nav.open': 'باز کردن منوی ناوبری',
   'nav.close': 'بستن منوی ناوبری',
   'nav.navigation': 'ناوبری',

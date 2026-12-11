@@ -14,6 +14,7 @@ const zh: Messages = {
   'nav.applications': '应用',
   'nav.integrations': '集成',
   'nav.settings': '设置',
+  'nav.help': '帮助',
   'nav.open': '打开导航',
   'nav.close': '关闭导航',
   'nav.navigation': '导航',

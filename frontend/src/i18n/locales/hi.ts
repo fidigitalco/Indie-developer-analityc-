@@ -14,6 +14,7 @@ const hi: Messages = {
   'nav.applications': 'ऐप्लिकेशन',
   'nav.integrations': 'इंटीग्रेशन',
   'nav.settings': 'सेटिंग्स',
+  'nav.help': 'सहायता',
   'nav.open': 'नेविगेशन खोलें',
   'nav.close': 'नेविगेशन बंद करें',
   'nav.navigation': 'नेविगेशन',
