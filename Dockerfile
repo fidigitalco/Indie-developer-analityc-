@@ -25,6 +25,8 @@ WORKDIR /app
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
+COPY backend/migrations ./migrations
+COPY backend/alembic.ini ./
 COPY --from=web /web/dist ./static
 RUN useradd --create-home --uid 10001 devpulse && mkdir -p /data && chown devpulse /data
 USER devpulse
