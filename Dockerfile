@@ -9,6 +9,8 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 # Same-origin API: the browser calls /api on the host that served the page.
 ENV VITE_API_BASE_URL=
+# Optional Telegram support bot username (public, build time): docker build --build-arg VITE_TELEGRAM_BOT_USERNAME=...
+ARG VITE_TELEGRAM_BOT_USERNAME=
 RUN npm run build
 
 FROM python:3.13-slim
