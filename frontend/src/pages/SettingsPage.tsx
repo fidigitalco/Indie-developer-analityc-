@@ -8,6 +8,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Send,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -32,6 +33,7 @@ import { useT } from '@/i18n/I18nProvider'
 import type { MessageKey } from '@/i18n/locales/en'
 import { api, ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
+import { openTelegramSupport, TELEGRAM_SUPPORT_URL } from '@/lib/support'
 import { applyTheme } from '@/lib/theme'
 import type { NotificationPrefs, SettingsPayload, Theme } from '@/lib/types'
 
@@ -437,6 +439,14 @@ function AccountTab() {
           </Button>
         </div>
       </Section>
+      {TELEGRAM_SUPPORT_URL && (
+        <Section title={t('set.support')} description={t('set.supportDesc')}>
+          <Button icon={<Send className="h-3.5 w-3.5" aria-hidden />} onClick={() => openTelegramSupport()}>
+            {t('set.telegramSupport')}
+            <span className="sr-only">{t('common.opensNewTab')}</span>
+          </Button>
+        </Section>
+      )}
       <Section title={t('set.demoData')} description={t('set.demoDataDesc')}>
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
