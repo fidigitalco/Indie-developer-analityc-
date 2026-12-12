@@ -142,6 +142,9 @@ export default function LandingPage() {
             <a href="#faq" className="hover:text-fg">
               {c.nav.faq}
             </a>
+            <Link to="/guide" className="hover:text-fg">
+              {c.nav.guide}
+            </Link>
           </nav>
           <div className="ms-auto flex items-center gap-2">
             <Link to="/login" className="hidden h-8 items-center rounded-md px-3 text-[13px] text-muted hover:bg-surface-2 hover:text-fg sm:inline-flex">

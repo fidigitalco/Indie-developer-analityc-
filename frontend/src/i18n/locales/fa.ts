@@ -861,6 +861,7 @@ const fa: Messages = {
   'sdk.keyHint': 'این کلید فقط می‌تواند به این برنامه داده اضافه کند، پس قرار دادن آن در برنامه امن است. با آن نمی‌توان چیزی را خواند.',
   'sdk.quickstart': 'شروع سریع',
   'sdk.docsHint': 'همهٔ endpointها و فیلدها در docs/SDK.md شرح داده شده‌اند؛ یک کلاینت کوچک JavaScript در sdk/js قرار دارد.',
+  'sdk.guide': 'راهنمای اتصال: چه چیزی و چه زمانی بفرستید',
   'sdk.push': 'اعلان‌های پوش (Firebase)',
   'sdk.pushOff': 'راه‌اندازی نشده',
   'sdk.pushHint': 'کلید حساب سرویس Firebase را جای‌گذاری کنید (Project settings ← Service accounts ← Generate new private key). این کلید رمزگذاری‌شده ذخیره می‌شود و دیگر نمایش داده نمی‌شود.',

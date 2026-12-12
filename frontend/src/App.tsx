@@ -30,6 +30,7 @@ const LogsPage = lazy(() => import('@/pages/LogsPage'))
 const HelpPage = lazy(() => import('@/pages/HelpPage'))
 const LandingPage = lazy(() => import('@/pages/LandingPage'))
 const AdminPage = lazy(() => import('@/pages/AdminPage'))
+const GuidePage = lazy(() => import('@/pages/GuidePage'))
 
 function PageFallback() {
   const { t } = useT()
@@ -104,6 +105,15 @@ const router = createBrowserRouter([
     element: (
       <Suspense fallback={<FullPageLoading />}>
         <LandingPage />
+      </Suspense>
+    ),
+  },
+  {
+    // The integration guide for app developers, public so it can be shared before sign-up.
+    path: 'guide',
+    element: (
+      <Suspense fallback={<FullPageLoading />}>
+        <GuidePage />
       </Suspense>
     ),
   },

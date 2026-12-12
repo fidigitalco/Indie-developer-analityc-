@@ -102,6 +102,8 @@ export interface HelpUi {
   docs: string
   sdkTitle: string
   sdkDesc: string
+  /** Link to the integration guide (/guide). */
+  guideLink: string
   envTitle: string
   envDesc: string
   colVariable: string

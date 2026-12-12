@@ -57,6 +57,7 @@ const az: HelpContent = {
     pasteIn: 'Haraya yazılır',
     docs: 'Provayder sənədləri',
     sdkTitle: 'DevPulse SDK (tətbiqinizdəki kod)',
+    guideLink: 'Addım-addım bələdçi: tətbiqinizdən və ya serverinizdən nəyi, nə vaxt göndərmək',
     sdkDesc:
       'Auditoriya və keyfiyyət səhifələrini mağazalar yox, sizin tətbiqiniz doldurur. Hər tətbiqin ingest açarı var. Bu açar yalnız məlumat əlavə edə bilir, ona görə tətbiqin içində saxlamaq təhlükəsizdir.',
     envTitle: 'Server ayarları (backend/.env)',

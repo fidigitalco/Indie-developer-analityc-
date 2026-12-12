@@ -852,6 +852,7 @@ const az: Messages = {
   'sdk.keyHint': 'Bu açar yalnız bu tətbiqə məlumat əlavə edə bilər, ona görə də onu tətbiqin içində yaymaq təhlükəsizdir. O, heç nə oxuya bilməz.',
   'sdk.quickstart': 'Sürətli başlanğıc',
   'sdk.docsHint': 'Bütün endpointlər və sahələr docs/SDK.md faylında təsvir olunub; kiçik JavaScript müştərisi sdk/js qovluğundadır.',
+  'sdk.guide': 'Qoşulma bələdçisi: nəyi və nə vaxt göndərmək',
   'sdk.push': 'Push bildirişləri (Firebase)',
   'sdk.pushOff': 'Qurulmayıb',
   'sdk.pushHint': 'Firebase xidmət hesabı açarını yapışdırın (Layihə ayarları → Xidmət hesabları → Yeni şəxsi açar yarat). O, şifrələnmiş saxlanılır və bir daha göstərilmir.',

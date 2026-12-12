@@ -314,3 +314,99 @@ def test_retention_purge(pro):
         assert db.scalar(
             select(func.count()).select_from(PushCampaign).where(PushCampaign.workspace_id == ws_id)
         )
+
+
+def _app_user(app_id: int, external_id: str) -> AppUser | None:
+    with SessionLocal() as db:
+        return db.scalar(
+            select(AppUser).where(AppUser.application_id == app_id, AppUser.external_id == external_id)
+        )
+
+
+def test_identify_keeps_the_sent_signup_and_last_seen_times(pro, anon):
+    app_id, key = _new_app(pro, "Backend App")
+    h = {"X-DevPulse-Key": key}
+    joined = datetime.now() - timedelta(days=200)
+    seen = datetime.now() - timedelta(days=40)
+    r = anon.post(
+        "/api/ingest/v1/identify",
+        headers=h,
+        json={"user_id": "u1", "first_seen_at": joined.isoformat(), "last_seen_at": seen.isoformat()},
+    )
+    assert r.status_code == 202, r.text
+    u = _app_user(app_id, "u1")
+    assert abs((u.first_seen_at - joined).total_seconds()) < 1
+    assert abs((u.last_seen_at - seen).total_seconds()) < 1
+
+    # An older last_seen does not move it back; a later signup time does not move the signup forward.
+    anon.post(
+        "/api/ingest/v1/identify",
+        headers=h,
+        json={
+            "user_id": "u1",
+            "first_seen_at": (joined + timedelta(days=5)).isoformat(),
+            "last_seen_at": (seen - timedelta(days=5)).isoformat(),
+        },
+    )
+    u = _app_user(app_id, "u1")
+    assert abs((u.first_seen_at - joined).total_seconds()) < 1
+    assert abs((u.last_seen_at - seen).total_seconds()) < 1
+
+    # Times in the future are kept at now.
+    anon.post(
+        "/api/ingest/v1/identify",
+        headers=h,
+        json={"user_id": "u2", "first_seen_at": (datetime.now() + timedelta(days=3)).isoformat()},
+    )
+    u = _app_user(app_id, "u2")
+    assert u.first_seen_at <= datetime.now() and u.last_seen_at >= u.first_seen_at
+
+
+def test_identify_batch(pro, anon):
+    app_id, key = _new_app(pro, "Batch App")
+    h = {"X-DevPulse-Key": key}
+    users = [
+        {
+            "user_id": f"b{i}",
+            "email": f"b{i}@example.com",
+            "first_seen_at": (datetime.now() - timedelta(days=i)).isoformat(),
+            "last_seen_at": (datetime.now() - timedelta(hours=i)).isoformat(),
+            "premium": {"active": i % 2 == 0, "source": "store"},
+        }
+        for i in range(100)
+    ]
+    r = anon.post("/api/ingest/v1/identify/batch", headers=h, json={"users": users})
+    assert r.status_code == 202, r.text
+    assert r.json() == {"accepted": 100, "deleted": 0}
+    assert _app_user(app_id, "b10").email == "b10@example.com"
+    assert _app_user(app_id, "b10").premium is True
+
+    # Sending the same users again updates them instead of adding more.
+    r = anon.post("/api/ingest/v1/identify/batch", headers=h, json={"users": users[:10]})
+    assert r.json() == {"accepted": 10, "deleted": 0}
+    with SessionLocal() as db:
+        n = db.scalar(select(func.count()).select_from(AppUser).where(AppUser.application_id == app_id))
+    assert n == 100
+
+    # At most 100 per request; a wrong key is refused.
+    big = [{"user_id": f"x{i}"} for i in range(101)]
+    assert anon.post("/api/ingest/v1/identify/batch", headers=h, json={"users": big}).status_code == 422
+    bad = {"X-DevPulse-Key": "dpk_wrong"}
+    assert (
+        anon.post("/api/ingest/v1/identify/batch", headers=bad, json={"users": users[:1]}).status_code == 401
+    )
+
+
+def test_premium_end_date_in_the_future_is_kept(pro, anon):
+    app_id, key = _new_app(pro, "Premium App")
+    until = datetime.now().astimezone() + timedelta(days=30)
+    r = anon.post(
+        "/api/ingest/v1/identify",
+        headers={"X-DevPulse-Key": key},
+        json={"user_id": "p1", "premium": {"active": True, "source": "store", "until": until.isoformat()}},
+    )
+    assert r.status_code == 202, r.text
+    u = _app_user(app_id, "p1")
+    assert abs((u.premium_until - until.replace(tzinfo=None)).total_seconds()) < 1
+    users = pro.get(f"/api/audience/users?application_id={app_id}").json()["items"]
+    assert next(x for x in users if x["external_id"] == "p1")["premium"] is True

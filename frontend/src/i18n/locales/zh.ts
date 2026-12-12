@@ -852,6 +852,7 @@ const zh: Messages = {
   'sdk.keyHint': '此密钥只能向此应用添加数据，因此可以安全地内置在应用中。它无法读取任何数据。',
   'sdk.quickstart': '快速开始',
   'sdk.docsHint': '所有端点和字段说明见 docs/SDK.md；sdk/js 中提供了一个小型 JavaScript 客户端。',
+  'sdk.guide': '集成指南：发送什么、何时发送',
   'sdk.push': '推送通知（Firebase）',
   'sdk.pushOff': '未设置',
   'sdk.pushHint': '粘贴 Firebase 服务账号密钥（项目设置 → 服务账号 → 生成新的私钥）。密钥将加密存储，且不会再次显示。',

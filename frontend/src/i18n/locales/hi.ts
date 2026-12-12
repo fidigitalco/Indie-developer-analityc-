@@ -861,6 +861,7 @@ const hi: Messages = {
   'sdk.keyHint': 'यह की केवल इस ऐप्लिकेशन में डेटा जोड़ सकती है, इसलिए इसे ऐप के अंदर शामिल करना सुरक्षित है। यह कुछ भी पढ़ नहीं सकती।',
   'sdk.quickstart': 'क्विक स्टार्ट',
   'sdk.docsHint': 'सभी एंडपॉइंट और फ़ील्ड docs/SDK.md में बताए गए हैं; एक छोटा JavaScript क्लाइंट sdk/js में है।',
+  'sdk.guide': 'इंटीग्रेशन गाइड: क्या और कब भेजें',
   'sdk.push': 'पुश नोटिफ़िकेशन (Firebase)',
   'sdk.pushOff': 'सेट अप नहीं है',
   'sdk.pushHint': 'Firebase सर्विस अकाउंट की पेस्ट करें (Project settings → Service accounts → Generate new private key)। यह एन्क्रिप्ट करके सेव की जाती है और दोबारा कभी नहीं दिखाई जाती।',

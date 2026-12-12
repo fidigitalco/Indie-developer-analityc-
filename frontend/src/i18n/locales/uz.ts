@@ -852,6 +852,7 @@ const uz: Messages = {
   'sdk.keyHint': 'Bu kalit faqat shu ilovaga maʼlumot qoʻsha oladi, shuning uchun uni ilova ichida tarqatish xavfsiz. U hech narsani oʻqiy olmaydi.',
   'sdk.quickstart': 'Tezkor boshlash',
   'sdk.docsHint': 'Barcha endpointlar va maydonlar docs/SDK.md da tavsiflangan; kichik JavaScript mijozi sdk/js da.',
+  'sdk.guide': 'Ulanish qo‘llanmasi: nimani va qachon yuborish',
   'sdk.push': 'Push bildirishnomalar (Firebase)',
   'sdk.pushOff': 'Sozlanmagan',
   'sdk.pushHint': 'Firebase xizmat hisobi kalitini joylang (Project settings → Service accounts → Generate new private key). U shifrlangan holda saqlanadi va boshqa koʻrsatilmaydi.',

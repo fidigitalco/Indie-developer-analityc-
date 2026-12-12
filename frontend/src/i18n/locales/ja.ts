@@ -852,6 +852,7 @@ const ja: Messages = {
   'sdk.keyHint': 'このキーはこのアプリにデータを追加することしかできないため、アプリに組み込んでも安全です。データを読み取ることはできません。',
   'sdk.quickstart': 'クイックスタート',
   'sdk.docsHint': 'すべてのエンドポイントとフィールドは docs/SDK.md に記載されています。小さな JavaScript クライアントは sdk/js にあります。',
+  'sdk.guide': '連携ガイド：何をいつ送るか',
   'sdk.push': 'プッシュ通知（Firebase）',
   'sdk.pushOff': '未設定',
   'sdk.pushHint': 'Firebase のサービスアカウントキーを貼り付けてください（プロジェクトの設定 → サービス アカウント → 新しい秘密鍵を生成）。暗号化して保存され、再表示されることはありません。',

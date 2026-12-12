@@ -852,6 +852,7 @@ const de: Messages = {
   'sdk.keyHint': 'Dieser Schlüssel kann dieser App nur Daten hinzufügen und darf daher in der App ausgeliefert werden. Lesen kann er nichts.',
   'sdk.quickstart': 'Schnellstart',
   'sdk.docsHint': 'Alle Endpunkte und Felder sind in docs/SDK.md beschrieben; ein kleiner JavaScript-Client liegt in sdk/js.',
+  'sdk.guide': 'Integrationsanleitung: was wann gesendet wird',
   'sdk.push': 'Push-Benachrichtigungen (Firebase)',
   'sdk.pushOff': 'Nicht eingerichtet',
   'sdk.pushHint': 'Füge den Schlüssel des Firebase-Dienstkontos ein (Projekteinstellungen → Dienstkonten → Neuen privaten Schlüssel generieren). Er wird verschlüsselt gespeichert und nie wieder angezeigt.',

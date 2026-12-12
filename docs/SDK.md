@@ -9,6 +9,10 @@ Data is collected on every plan; the pages that show it are part of Pro.
 
 - JavaScript / TypeScript / React Native: copy [`sdk/js/devpulse.ts`](../sdk/js/devpulse.ts).
 - Any other platform (Kotlin, Swift, Flutter, Unity, a backend): plain HTTPS + JSON as below.
+- Your own server: see [From your backend](#from-your-backend). No app update needed, and the users
+  you already have can be sent too.
+
+A step-by-step guide for app developers is in DevPulse itself, at `/guide`.
 
 ## Requests
 
@@ -32,7 +36,8 @@ more than 600 requests a minute for the application. CORS is open, so web apps c
 
 | Endpoint | Body | Notes |
 |---|---|---|
-| `/identify` | `user_id` (required), `email`, `name`, `auth_provider`, `country` (2 letters), `language`, `source`, `campaign`, `premium: {active, source: store\|grant\|trial, until}`, `properties: {}` | Call on sign-in and when anything changes. The **first** `source`/`campaign` is kept: it is where the user came from (`instagram`, `tiktok`, `store_search`, `google_ads`, `referral`, `direct`, …). |
+| `/identify` | `user_id` (required), `email`, `name`, `auth_provider`, `country` (2 letters), `language`, `source`, `campaign`, `premium: {active, source: store\|grant\|trial, until}`, `properties: {}`, `first_seen_at`, `last_seen_at` | Call on sign-in and when anything changes. A backend sends `first_seen_at` (when the account was created) and `last_seen_at` (when it was last used); without them the user counts as new and active now. The **first** `source`/`campaign` is kept: it is where the user came from (`instagram`, `tiktok`, `store_search`, `google_ads`, `referral`, `direct`, …). |
+| `/identify/batch` | `users: [<identify body>]` (1–100) | The same as `/identify` for up to 100 users in one request. Answers `{accepted, deleted}`. |
 | `/events` | `events: [{name, properties, ts}]` (1–100) | `session_start` counts a session. `first_open`, `signup`, `paywall_view`, `purchase` are good standard names. |
 | `/logs` | `logs: [{level: debug\|info\|warning\|error, message, context, data, ts}]` (1–100) | Kept 30 days (`LOG_RETENTION_DAYS`). |
 | `/crash` | `message` (required), `stack_trace`, `ts` | Grouped by the error's first line and top 5 stack frames; addresses and numbers are ignored. A new occurrence reopens a resolved group. |
@@ -102,6 +107,58 @@ Future<void> devpulse(String path, Map<String, dynamic> body) => http.post(
 FlutterError.onError = (details) => devpulse('crash',
     {'message': details.exceptionAsString(), 'stack_trace': details.stack.toString()});
 ```
+
+## From your backend
+
+If your app has its own server with user accounts, send users and Premium from there: it already
+knows who signed up, who pays and who deleted their account, and nothing has to be released in the
+stores. Keep the ingest key in the server's settings.
+
+| When | Call |
+|---|---|
+| An account is created, signs in, or changes (name, language, country) | `/identify` |
+| Premium starts, renews, is refunded or runs out | `/identify` with `premium` |
+| An account is deleted | `/delete-user` with the reason, if you ask for one |
+| Once, for the users you already have | `/identify/batch`, 100 at a time, with `first_seen_at` and `last_seen_at` |
+| Regularly (for example every 10 minutes), the users active since the last run | `/identify/batch` with `last_seen_at`, so active-user counts stay right |
+
+Sessions, crashes, logs and feedback happen on the device, so those still come from the app (or
+from your server, if the app already sends them there).
+
+```python
+import requests
+
+DEVPULSE = "https://devpulse.example.com/api/ingest/v1"
+HEADERS = {"X-DevPulse-Key": "dpk_…"}
+
+def to_devpulse(user):
+    return {
+        "user_id": str(user.id),                      # your stable id, not the e-mail
+        "email": user.email,
+        "name": user.full_name,
+        "auth_provider": user.provider,               # google, apple, email
+        "country": user.country,                      # 2 letters
+        "language": user.language,
+        "platform": user.platform,                    # ios, android, web
+        "first_seen_at": user.created_at.isoformat(), # with the time zone
+        "last_seen_at": user.last_active_at.isoformat(),
+        "premium": {"active": user.is_premium, "source": "store",
+                    "until": user.premium_until.isoformat() if user.premium_until else None},
+    }
+
+def send_users(users):
+    for i in range(0, len(users), 100):
+        batch = [to_devpulse(u) for u in users[i:i + 100]]
+        requests.post(f"{DEVPULSE}/identify/batch", json={"users": batch},
+                      headers=HEADERS, timeout=10).raise_for_status()
+
+def account_deleted(user_id, reason=""):
+    requests.post(f"{DEVPULSE}/delete-user", json={"user_id": str(user_id), "reason": reason},
+                  headers=HEADERS, timeout=10)
+```
+
+Do not let a DevPulse outage break sign-up or payment: send in a background job, or catch the
+error, and let the next regular sync catch up.
 
 ## Push notifications
 
