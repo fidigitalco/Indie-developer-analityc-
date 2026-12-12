@@ -395,3 +395,18 @@ def test_identify_batch(pro, anon):
     assert (
         anon.post("/api/ingest/v1/identify/batch", headers=bad, json={"users": users[:1]}).status_code == 401
     )
+
+
+def test_premium_end_date_in_the_future_is_kept(pro, anon):
+    app_id, key = _new_app(pro, "Premium App")
+    until = datetime.now().astimezone() + timedelta(days=30)
+    r = anon.post(
+        "/api/ingest/v1/identify",
+        headers={"X-DevPulse-Key": key},
+        json={"user_id": "p1", "premium": {"active": True, "source": "store", "until": until.isoformat()}},
+    )
+    assert r.status_code == 202, r.text
+    u = _app_user(app_id, "p1")
+    assert abs((u.premium_until - until.replace(tzinfo=None)).total_seconds()) < 1
+    users = pro.get(f"/api/audience/users?application_id={app_id}").json()["items"]
+    assert next(x for x in users if x["external_id"] == "p1")["premium"] is True

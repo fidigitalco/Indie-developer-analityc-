@@ -41,6 +41,12 @@ def norm_platform(value: str | None) -> str:
     return v if v in PLATFORMS else ("unknown" if v else "")
 
 
+def as_local_naive(ts: datetime) -> datetime:
+    """Any offset as the server's naive local time, without moving a future time to now: for dates
+    that are meant to be ahead, such as the end of a subscription."""
+    return ts.astimezone().replace(tzinfo=None) if ts.tzinfo is not None else ts
+
+
 def local_naive(ts: datetime | None) -> datetime:
     """Client timestamps (any offset) as the server's naive local time, like the rest of the schema."""
     now = datetime.now()

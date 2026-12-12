@@ -18,6 +18,7 @@ from app.api.deps import DB
 from app.models import AppEvent, Application, AppUser, Feedback, LogEntry, PushDevice
 from app.services.audience import (
     DELETE_REASONS,
+    as_local_naive,
     get_or_create_user,
     local_naive,
     norm_platform,
@@ -188,7 +189,8 @@ def _identify(db, app: Application, body: IdentifyBody, now: datetime) -> bool:
     if body.premium is not None:
         user.premium = body.premium.active
         user.premium_source = body.premium.source if body.premium.active else ""
-        user.premium_until = local_naive(body.premium.until) if body.premium.until else None
+        # An end date is in the future by nature: converted, never clamped to now.
+        user.premium_until = as_local_naive(body.premium.until) if body.premium.until else None
     if body.properties:
         user.properties = {**(user.properties or {}), **body.properties}
     return True
