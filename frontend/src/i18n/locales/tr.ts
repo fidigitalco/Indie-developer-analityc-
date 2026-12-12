@@ -849,6 +849,7 @@ const tr: Messages = {
   'sdk.keyHint': 'Bu anahtar yalnızca bu uygulamaya veri ekleyebilir; bu yüzden uygulamanın içinde dağıtmak güvenlidir. Hiçbir şey okuyamaz.',
   'sdk.quickstart': 'Hızlı başlangıç',
   'sdk.docsHint': 'Tüm uç noktalar ve alanlar docs/SDK.md içinde açıklanmıştır; küçük bir JavaScript istemcisi sdk/js içindedir.',
+  'sdk.guide': 'Entegrasyon rehberi: ne zaman ne gönderilir',
   'sdk.push': 'Anlık bildirimler (Firebase)',
   'sdk.pushOff': 'Kurulmadı',
   'sdk.pushHint': 'Firebase hizmet hesabı anahtarını yapıştırın (Proje ayarları → Hizmet hesapları → Yeni özel anahtar oluştur). Şifrelenmiş olarak saklanır ve bir daha gösterilmez.',

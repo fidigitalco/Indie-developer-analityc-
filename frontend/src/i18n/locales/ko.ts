@@ -849,6 +849,7 @@ const ko: Messages = {
   'sdk.keyHint': '이 키는 이 앱에 데이터를 추가하는 것만 가능하므로 앱에 포함해 배포해도 안전합니다. 어떤 데이터도 읽을 수 없습니다.',
   'sdk.quickstart': '빠른 시작',
   'sdk.docsHint': '모든 엔드포인트와 필드는 docs/SDK.md에 설명되어 있으며, 간단한 JavaScript 클라이언트는 sdk/js에 있습니다.',
+  'sdk.guide': '연동 가이드: 무엇을 언제 보낼지',
   'sdk.push': '푸시 알림 (Firebase)',
   'sdk.pushOff': '설정되지 않음',
   'sdk.pushHint': 'Firebase 서비스 계정 키를 붙여넣으세요(프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성). 암호화되어 저장되며 다시 표시되지 않습니다.',

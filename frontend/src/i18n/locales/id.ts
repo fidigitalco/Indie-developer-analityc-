@@ -849,6 +849,7 @@ const id: Messages = {
   'sdk.keyHint': 'Kunci ini hanya dapat menambahkan data ke aplikasi ini, jadi aman disertakan di dalam aplikasi. Kunci ini tidak dapat membaca apa pun.',
   'sdk.quickstart': 'Mulai cepat',
   'sdk.docsHint': 'Semua endpoint dan field dijelaskan di docs/SDK.md; klien JavaScript kecil tersedia di sdk/js.',
+  'sdk.guide': 'Panduan integrasi: apa yang dikirim dan kapan',
   'sdk.push': 'Notifikasi push (Firebase)',
   'sdk.pushOff': 'Belum disiapkan',
   'sdk.pushHint': 'Tempel kunci akun layanan Firebase (Setelan project → Akun layanan → Buat kunci pribadi baru). Kunci disimpan terenkripsi dan tidak akan ditampilkan lagi.',

@@ -93,6 +93,14 @@ class IdentifyBody(Context):
     campaign: Str120 | None = None
     premium: Premium | None = None
     properties: dict | None = None
+    # For a backend that sends users it already has: when the account was created and when it was
+    # last used. Without them a user counts as new and active on the day DevPulse first hears of it.
+    first_seen_at: datetime | None = None
+    last_seen_at: datetime | None = None
+
+
+class IdentifyBatchBody(BaseModel):
+    users: Annotated[list[IdentifyBody], Field(min_length=1, max_length=100)]
 
 
 class EventIn(BaseModel):
@@ -156,12 +164,18 @@ def _user(db, app: Application, ctx: Context, when: datetime) -> AppUser | None:
     return user
 
 
-@router.post("/identify", status_code=202)
-def identify(body: IdentifyBody, app: IngestApp, db: DB) -> dict:
-    now = datetime.now()
-    user = _user(db, app, body, now)
+def _identify(db, app: Application, body: IdentifyBody, now: datetime) -> bool:
+    """Create or update one user from an identify body. False when the user was deleted."""
+    # local_naive also keeps a time sent from the future at now.
+    first_seen = local_naive(body.first_seen_at) if body.first_seen_at else None
+    last_seen = local_naive(body.last_seen_at) if body.last_seen_at else now
+    user = _user(db, app, body, last_seen)
     if user is None:
-        return {"ok": False, "reason": "deleted"}
+        return False
+    if first_seen is not None and first_seen < user.first_seen_at:
+        user.first_seen_at = first_seen
+    if user.last_seen_at < user.first_seen_at:
+        user.last_seen_at = user.first_seen_at
     for field in ("email", "name", "auth_provider", "language", "source", "campaign"):
         value = getattr(body, field)
         if value is not None:
@@ -177,8 +191,24 @@ def identify(body: IdentifyBody, app: IngestApp, db: DB) -> dict:
         user.premium_until = local_naive(body.premium.until) if body.premium.until else None
     if body.properties:
         user.properties = {**(user.properties or {}), **body.properties}
+    return True
+
+
+@router.post("/identify", status_code=202)
+def identify(body: IdentifyBody, app: IngestApp, db: DB) -> dict:
+    if not _identify(db, app, body, datetime.now()):
+        return {"ok": False, "reason": "deleted"}
     db.commit()
     return {"ok": True}
+
+
+@router.post("/identify/batch", status_code=202)
+def identify_batch(body: IdentifyBatchBody, app: IngestApp, db: DB) -> dict:
+    """Up to 100 users in one request, for a backend sending its users (also the existing ones)."""
+    now = datetime.now()
+    deleted = sum(not _identify(db, app, u, now) for u in body.users)
+    db.commit()
+    return {"accepted": len(body.users) - deleted, "deleted": deleted}
 
 
 @router.post("/events", status_code=202)

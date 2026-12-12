@@ -1,10 +1,11 @@
-import { ArrowRight, Check, Copy, ExternalLink, PlayCircle, Search } from 'lucide-react'
+import { ArrowRight, ExternalLink, PlayCircle, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
+import { CodeBlock } from '@/components/ui/CodeBlock'
 import { Input } from '@/components/ui/Field'
 import { HELP_VIDEO_URL, pageAnchor, useHelpContent } from '@/help'
 import { useHelp } from '@/help/HelpContext'
@@ -12,32 +13,8 @@ import { PageHelpBody } from '@/help/PageHelp'
 import type { HelpUi } from '@/help/types'
 import { normalizeSearch } from '@/help/search'
 
-function CodeBlock({ code, ui }: { code: string; ui: HelpUi }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <div className="relative">
-      <pre dir="ltr" className="scrollbar-thin overflow-x-auto rounded-md border border-border bg-surface-2 px-3 py-2.5 pe-20 font-mono text-2xs leading-relaxed text-fg">
-        {code}
-      </pre>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="absolute end-1.5 top-1.5"
-        icon={copied ? <Check className="h-3.5 w-3.5 text-pos" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(code)
-            setCopied(true)
-            window.setTimeout(() => setCopied(false), 1500)
-          } catch {
-            /* clipboard blocked: the text can still be selected */
-          }
-        }}
-      >
-        {copied ? ui.copied : ui.copyCode}
-      </Button>
-    </div>
-  )
+function HelpCode({ code, ui }: { code: string; ui: HelpUi }) {
+  return <CodeBlock code={code} copyLabel={ui.copyCode} copiedLabel={ui.copied} />
 }
 
 function SectionTitle({ id, title, desc }: { id: string; title: string; desc?: string }) {
@@ -240,6 +217,10 @@ export default function HelpPage() {
 
       <section className="mt-8">
         <SectionTitle id="sdk" title={ui.sdkTitle} desc={ui.sdkDesc} />
+        <Link to="/guide" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline">
+          {ui.guideLink}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
         <Card>
           <div className="grid gap-4 p-4 lg:grid-cols-5">
             <ol className="list-decimal space-y-2 ps-5 text-xs leading-relaxed text-muted marker:text-subtle lg:col-span-2">
@@ -248,7 +229,7 @@ export default function HelpPage() {
               ))}
             </ol>
             <div className="min-w-0 lg:col-span-3">
-              <CodeBlock code={content.sdk.code} ui={ui} />
+              <HelpCode code={content.sdk.code} ui={ui} />
             </div>
           </div>
         </Card>
@@ -314,7 +295,7 @@ export default function HelpPage() {
                 </summary>
                 <div className="space-y-2 px-4 pb-4 text-[13px] leading-relaxed text-muted">
                   <p>{f.a}</p>
-                  {f.code && <CodeBlock code={f.code} ui={ui} />}
+                  {f.code && <HelpCode code={f.code} ui={ui} />}
                 </div>
               </details>
             ))

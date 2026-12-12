@@ -904,6 +904,7 @@ const en = {
   'sdk.keyHint': 'This key can only add data to this application, so it is safe to ship inside the app. It cannot read anything.',
   'sdk.quickstart': 'Quick start',
   'sdk.docsHint': 'All endpoints and fields are described in docs/SDK.md; a small JavaScript client is in sdk/js.',
+  'sdk.guide': 'Integration guide: what to send and when',
   'sdk.push': 'Push notifications (Firebase)',
   'sdk.pushOff': 'Not set up',
   'sdk.pushHint': 'Paste the Firebase service account key (Project settings → Service accounts → Generate new private key). It is stored encrypted and never shown again.',

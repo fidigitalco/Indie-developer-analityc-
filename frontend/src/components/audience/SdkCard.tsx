@@ -1,5 +1,6 @@
 import { Check, Copy, KeyRound, RotateCw } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Badge } from '@/components/ui/Badge'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -116,6 +117,9 @@ export function SdkCard({ appId, isDemo }: { appId: number; isDemo: boolean }) {
               {snippet(lang, base, s.ingest_key)}
             </pre>
             <p className="mt-1.5 text-2xs text-subtle">{t('sdk.docsHint')}</p>
+            <Link to="/guide" className="mt-1 inline-flex text-2xs font-medium text-accent hover:underline">
+              {t('sdk.guide')}
+            </Link>
           </div>
           <div className="border-t border-border pt-4">
             <div className="mb-1 flex items-center gap-2 text-xs font-medium text-muted">

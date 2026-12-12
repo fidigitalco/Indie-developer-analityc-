@@ -858,6 +858,7 @@ const it: Messages = {
   'sdk.keyHint': 'Questa chiave può solo aggiungere dati a questa applicazione, quindi puoi includerla nell’app in sicurezza. Non può leggere nulla.',
   'sdk.quickstart': 'Avvio rapido',
   'sdk.docsHint': 'Tutti gli endpoint e i campi sono descritti in docs/SDK.md; un piccolo client JavaScript si trova in sdk/js.',
+  'sdk.guide': 'Guida all’integrazione: cosa inviare e quando',
   'sdk.push': 'Notifiche push (Firebase)',
   'sdk.pushOff': 'Non configurato',
   'sdk.pushHint': 'Incolla la chiave dell’account di servizio Firebase (Impostazioni progetto → Account di servizio → Genera nuova chiave privata). Viene salvata cifrata e non sarà più mostrata.',

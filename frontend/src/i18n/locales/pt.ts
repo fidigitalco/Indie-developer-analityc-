@@ -849,6 +849,7 @@ const pt: Messages = {
   'sdk.keyHint': 'Esta chave só pode adicionar dados a este aplicativo, então é seguro incluí-la no app. Ela não consegue ler nada.',
   'sdk.quickstart': 'Início rápido',
   'sdk.docsHint': 'Todos os endpoints e campos estão descritos em docs/SDK.md; um pequeno cliente JavaScript está em sdk/js.',
+  'sdk.guide': 'Guia de integração: o que enviar e quando',
   'sdk.push': 'Notificações push (Firebase)',
   'sdk.pushOff': 'Não configurado',
   'sdk.pushHint': 'Cole a chave da conta de serviço do Firebase (Configurações do projeto → Contas de serviço → Gerar nova chave privada). Ela é armazenada criptografada e nunca mais é exibida.',

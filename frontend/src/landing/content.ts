@@ -4,7 +4,7 @@
  */
 
 export interface LandingContent {
-  nav: { features: string; how: string; pricing: string; faq: string; signIn: string; start: string; dashboard: string }
+  nav: { features: string; how: string; pricing: string; faq: string; guide: string; signIn: string; start: string; dashboard: string }
   hero: { eyebrow: string; title: string; titleAccent: string; body: string; primary: string; secondary: string; note: string }
   preview: { gross: string; net: string; mrr: string; ads: string; chart: string; sources: string; demo: string }
   sourcesTitle: string
@@ -24,7 +24,7 @@ export interface LandingContent {
 }
 
 const en: LandingContent = {
-  nav: { features: 'Features', how: 'How it works', pricing: 'Pricing', faq: 'FAQ', signIn: 'Sign in', start: 'Get started', dashboard: 'Open dashboard' },
+  nav: { features: 'Features', how: 'How it works', pricing: 'Pricing', faq: 'FAQ', guide: 'For developers', signIn: 'Sign in', start: 'Get started', dashboard: 'Open dashboard' },
   hero: {
     eyebrow: 'For indie developers and small studios',
     title: 'All your app revenue,',
@@ -99,7 +99,7 @@ const en: LandingContent = {
 }
 
 const az: LandingContent = {
-  nav: { features: 'İmkanlar', how: 'Necə işləyir', pricing: 'Qiymətlər', faq: 'Suallar', signIn: 'Daxil ol', start: 'Başla', dashboard: 'Panelə keç' },
+  nav: { features: 'İmkanlar', how: 'Necə işləyir', pricing: 'Qiymətlər', faq: 'Suallar', guide: 'Developerlər üçün', signIn: 'Daxil ol', start: 'Başla', dashboard: 'Panelə keç' },
   hero: {
     eyebrow: 'Müstəqil tərtibatçılar və kiçik studiyalar üçün',
     title: 'Tətbiqlərinin bütün gəliri',

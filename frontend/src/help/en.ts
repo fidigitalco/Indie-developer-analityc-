@@ -82,6 +82,7 @@ const en: HelpContent = {
     pasteIn: 'Where to paste it',
     docs: 'Provider docs',
     sdkTitle: 'DevPulse SDK (code in your app)',
+    guideLink: 'Step-by-step guide: what to send from your app or server, and when',
     sdkDesc:
       'The audience and quality pages are filled by your own app, not by the stores. Each application has an ingest key that can only add data, so it is safe to ship inside the app.',
     envTitle: 'Server settings (backend/.env)',

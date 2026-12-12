@@ -858,6 +858,7 @@ const pl: Messages = {
   'sdk.keyHint': 'Ten klucz pozwala jedynie dodawać dane do tej aplikacji, więc można go bezpiecznie umieścić w aplikacji. Nie da się nim niczego odczytać.',
   'sdk.quickstart': 'Szybki start',
   'sdk.docsHint': 'Wszystkie endpointy i pola są opisane w docs/SDK.md; mały klient JavaScript znajduje się w sdk/js.',
+  'sdk.guide': 'Przewodnik integracji: co i kiedy wysyłać',
   'sdk.push': 'Powiadomienia push (Firebase)',
   'sdk.pushOff': 'Nie skonfigurowano',
   'sdk.pushHint': 'Wklej klucz konta usługi Firebase (Ustawienia projektu → Konta usługi → Wygeneruj nowy klucz prywatny). Jest przechowywany w postaci zaszyfrowanej i nigdy więcej nie zostanie wyświetlony.',
