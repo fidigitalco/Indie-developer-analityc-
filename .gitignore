@@ -23,3 +23,7 @@ frontend/.env.local
 
 # Server settings for docker compose (secrets)
 /.env
+*.p8
+*.jks
+*.keystore
+.env

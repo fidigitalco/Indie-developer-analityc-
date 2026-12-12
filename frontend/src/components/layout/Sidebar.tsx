@@ -124,7 +124,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       <>
                         <item.icon className={clsx('h-4 w-4', isActive ? 'text-accent' : 'text-subtle group-hover:text-muted')} aria-hidden />
                         {t(item.label)}
-                        {item.feature && settings && !settings.plan.features.includes(item.feature) && (
+                        {item.feature && settings?.plan && !settings.plan.features.includes(item.feature) && (
                           <Lock className="ms-auto h-3 w-3 text-subtle" aria-label={t('pro.locked')} />
                         )}
                         {item.to === '/applications' && apps && (

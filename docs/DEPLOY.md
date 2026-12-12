@@ -86,6 +86,10 @@ stored credentials (unless you set `DEVPULSE_SECRET_KEY`).
 
 The full list with comments is in `backend/.env.example`.
 
+The web app reads one optional build-time variable: `VITE_TELEGRAM_BOT_USERNAME` (the support bot's username,
+without "@"). Pass it as a build argument (`--build-arg VITE_TELEGRAM_BOT_USERNAME=...`) to show a "Telegram support"
+button in Settings → Account; empty = the button is hidden. See `frontend/.env.example`.
+
 ## Before exposing it publicly
 
 DevPulse requires sign-in: every `/api` route except health, register and login needs a session, and each
